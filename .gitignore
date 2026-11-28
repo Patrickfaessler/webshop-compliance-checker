@@ -21,3 +21,6 @@ frontend/pubspec.lock
 
 # runtime data
 screenshots/
+
+# Field test data on real shops (T-4): never commit
+fieldtest/

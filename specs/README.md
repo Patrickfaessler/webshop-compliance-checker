@@ -18,10 +18,13 @@ If code and spec disagree, one of them is a bug. Decide which, and fix it in the
 | `N` | non-functional requirement | `02-requirements.md` |
 | `A1…` | accessibility rule | `rules/A*.md` |
 | `R1…` | legal rule | `rules/R*.md` |
+| `I1…` | information check (no obligation, not scored) | `rules/I*.md` |
 | `S` | scoring | `04-scoring.md` |
 | `C` | crawler | `05-crawler.md` |
 | `D` | detection and AI fallback | `06-detection-and-ai.md` |
 | `RP` | visual report | `11-report.md` |
+| `FX` | fix workflow (before/after, adjustable suggestion) | `12-fix-workflow.md` |
+| `T` | testing (corpus, test shops, field test) | `09-testing.md` |
 | `ADR-n` | decision record | `decisions/` |
 
 Sub-requirements are numbered inside their file (`R6-1`, `R6-2`, …). IDs are never reused.
@@ -41,11 +44,12 @@ Specs, code and comments are in English. The **product UI and all explanations s
 - `00-overview.md` product, users, non-goals
 - `01-legal-scope.md` EU instruments the rules are based on
 - `02-requirements.md` F/N requirements with acceptance criteria
-- `rules/` one file per rule (A1–A6, R1–R7), template in `rules/_template.md`
+- `rules/` one file per rule (A1–A6, R1–R7, I1), template in `rules/_template.md`
 - `04-scoring.md`, `05-crawler.md`, `06-detection-and-ai.md`, `07-architecture.md`
 - `08-api.yaml` OpenAPI contract (frontend and backend both build against it)
 - `09-testing.md` test corpus, metrics, CI gates
 - `10-roadmap.md` milestones
 - `11-report.md` visual report: screenshots with marked findings, HTML + PDF (RP-*)
+- `12-fix-workflow.md` from finding to fix: before/after, adjustable suggestions (FX-*)
 - `open-questions.md` unresolved items and name ideas
 - `decisions/` ADRs

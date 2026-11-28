@@ -9,6 +9,12 @@
 - [ ] Abuse protection beyond rate limits (CAPTCHA / proof of work) needed for a public demo?
 - [ ] Which additional EU languages after German and English?
 - [ ] PDF library choice (M5).
+- [ ] **I1 legal check:** verify DSM Art. 4(3)/recital 18, AI Act Art. 53(1)(c) and the final GPAI Code of Practice wording on EUR-Lex/AI Office; follow the BGH appeal in LAION (OLG Hamburg 10.12.2025, 5 U 104/24) on natural-language reservations.
+- [ ] **I1 bot list:** which AI crawler tokens to pin, who updates the list and how often? Do user-triggered agents (`ChatGPT-User`, `Claude-User`, …) obey robots.txt?
+- [ ] **I1 aipref:** report `Content-Usage` already (draft, almost unused) or wait for an RFC?
+- [ ] **C-BOT:** if a site reserves TDM (I1-3/I1-5), do we also switch off the Claude fallback for that site? Proposal: yes, those rules become `not_assessable` ("KI-Auswertung wegen Nutzungsvorbehalt nicht verwendet").
+- [ ] **T-4:** who keeps the private shop list, and may results be shown anonymised in the final presentation?
+- [ ] **FX-1c:** is a visual "Nachher" preview worth the extra capture time, or code diff only for the MVP?
 
 ## Name ideas (brainstorm)
 

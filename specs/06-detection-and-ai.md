@@ -22,6 +22,9 @@ Every rule that needs to understand text runs these stages in order and stops at
 | Decide whether an unknown banner has a reject option (R3) | yes | arbitrary UI |
 | Classify an unknown third-party domain as tracker/non-tracker (R4) | yes, cached per domain | unknown domains |
 | Find withdrawal information in terms text (R5, R7) | yes | free-form text |
+| Decide whether a terms sentence that mentions TDM/AI is a reservation (I1-5) | yes, with quote | free-form text |
+| Live check of an edited fix parameter (FX-2c) | **no** | deterministic |
+| Refine an AI suggestion on the user's instruction (FX-4a) | yes, capped | no template exists |
 | Contrast, alt text, labels, headings, lang, keyboard order (A1–A6) | **no** | deterministic |
 | Computing score or severity | **no** | deterministic (S-4) |
 | Writing a fix for a finding with a **template** | **no** | use template |

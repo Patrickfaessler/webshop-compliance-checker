@@ -26,7 +26,7 @@ legal obligations, with a concrete fix for every problem. **No account, no login
 
 - Shop type: WooCommerce (self-hostable test shop, see `09-testing.md`). Other shop systems are scanned best-effort but not guaranteed.
 - Legal space: EU-level e-commerce rules (`01-legal-scope.md`). National add-ons are out of scope.
-- Rules: A1–A6, R1–R7.
+- Rules: A1–A6, R1–R7; information check I1 (AI/bot preferences, not scored).
 - Max 50 pages per scan.
 - UI language: German. Detection dictionaries: German and English first, structured to add more EU languages.
 

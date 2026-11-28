@@ -22,6 +22,9 @@ minimum and says so in every report ("EU-Ebene, nationale Zusatzpflichten nicht 
 | EDPB Guidelines 05/2020 on consent | reject option as easy as accept; no pre-ticked boxes | R3 |
 | Directive (EU) 2019/882 (European Accessibility Act), applicable since 28 June 2025 | accessibility of e-commerce services | A1–A6 |
 | EN 301 549 (harmonised standard), clause 9 → WCAG 2.1 AA | technical criteria | A1–A6 |
+| Directive (EU) 2019/790 (DSM Directive), Art. 4(3), recital 18 | text and data mining allowed unless reserved, "such as machine-readable means" | I1 (information only) |
+| Regulation (EU) 2024/1689 (AI Act), Art. 53(1)(c); GPAI Code of Practice, copyright chapter (10 July 2025) | GPAI providers must respect Art. 4(3) reservations; signatories' crawlers obey robots.txt | I1 |
+| RFC 9309 (Robots Exclusion Protocol); W3C TDMRep; IETF aipref drafts (not RFCs) | technical opt-out signals | I1, C-BOT |
 
 ## Applicability conditions
 
