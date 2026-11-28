@@ -80,6 +80,16 @@ printed from the same HTML (ADR-7). It builds on the JSON report (`internal/repo
   (`origin`, `textDe`, `code`, `noteDe`) per finding (additive, `version` stays 1). The fpdf fallback prints
   "Vorschlag: …" and the code line.
 
+## Repeated elements (RP-14, field test 2026-11-28)
+
+- **RP-14** The same element on many pages (header search field, footer links, cookie banner) produced up to 48 identical
+  findings per shop. Findings with the same rule, sub-rule, selector and snippet on several pages are shown as **one card**
+  "auf N Seiten" with the list of pages (collapsed after 5); its mark is shown on the first page in crawl order only.
+  - The summary counts both: "148 Elemente, 193 Fundstellen".
+  - JSON and API keep every finding and add `group` (same id for all members) so nothing is lost.
+  - Score unchanged: it depends on rule states (S-1), not on finding counts.
+  - Acceptance: a test shop with the same unlabelled search field on every page shows one A3 card listing all pages.
+
 ## Rendering limits (RP-12)
 
 - **RP-12 Cache and concurrency.** A finished scan never changes, so the HTML report and the printed PDF are rendered

@@ -40,4 +40,5 @@ Removed from V2: user accounts, scheduled scans, e-mail notifications (ADR-1). N
 | N7 | Accessibility of the tool | The Flutter UI passes A1–A6 | Self-scan in CI | draft |
 | N8 | Quality | Backend coverage ≥ 70 %; CI runs all tests on each push | `go test -cover`, CI | draft |
 | N10 | Performance | Expensive probes (A5, later forms) may run in parallel tabs without changing results (C-5, idea) | Same results with `PROBE_PARALLEL=1` and `4` on the test shops; runtime of "alle Seiten" measured before/after | postponed (measured 2026-11-28, see C-5) |
+| N11 | Performance on real shops | A shop with ≤ 50 pages is scanned within the 5-minute limit (C-1, C-7) | Field test (T-4): ≥ 80 % of such shops finish without `incomplete` | draft |
 | N9 | AI minimisation | Claude is called only on fallback (D-rules); share of findings needing Claude is reported | Metric in corpus run | draft |

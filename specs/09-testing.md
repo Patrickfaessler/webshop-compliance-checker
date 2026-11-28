@@ -47,6 +47,8 @@ Systematic scans of arbitrary real shops show how the rules behave outside our o
 - **T-4e Feedback loop:** every false alarm or crash becomes a minimal, anonymised `testcorpus/` case (invented names and
   text) before the fix, so it stays fixed.
 - The earlier plan "10 shops in the Salzburg region compared with a manual review" is part of T-4.
+- **First run (2026-11-28, from vps1):** see C-7 for the crawler findings and RP-14 for repeated elements. Recorded per
+  result in future: phase timing (C-7a) and the scanner location, because shops answer by region (C-7d).
 - **Implementation (2026-11-28):** `go run ./cmd/fieldtest` (from `backend/`, needs a browser) reads
   `fieldtest/shops.csv` (`url,system,lang,added`, header and `#` comments allowed), scans shops not yet scanned that day
   one at a time with a pause (`-pause`, default 1 min; `-only`, `-n` to select) and writes
