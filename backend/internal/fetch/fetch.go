@@ -19,6 +19,9 @@ import (
 
 const maxRedirects = 5
 
+// AcceptLanguage is sent by the fetcher and the browser (C-7d): shops pick language and region from it and the IP.
+const AcceptLanguage = "de-DE,de;q=0.9,en;q=0.5"
+
 // BotToken is our robots.txt product token (C-BOT, RFC 9309).
 const BotToken = "ComplianceCheckerBot"
 
@@ -121,6 +124,7 @@ func (c *Client) Get(ctx context.Context, rawURL string) (Page, error) {
 	}
 	req.Header.Set("User-Agent", UserAgent)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	req.Header.Set("Accept-Language", AcceptLanguage)
 	resp, err := c.hc.Do(req)
 	if err != nil {
 		return Page{}, fmt.Errorf("fetch: %w", err)

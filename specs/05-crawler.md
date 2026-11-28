@@ -136,6 +136,9 @@ measurement or acceptance named in it before it is built.
   another locale or language than the start URL implies (redirect to `/en-eu/`, `<html lang>` not matching the URL's
   country domain), the report adds the note "Der Shop hat uns auf die Version … weitergeleitet. Kundinnen und Kunden in
   Ihrem Land sehen möglicherweise eine andere Version." No country spoofing (no proxies to fake a location).
+  *Implemented 2026-11-28:* `fetch.AcceptLanguage` sent by the fetcher and every browser tab; `worker/locale.go` adds
+  the note when the start page's first path segment changes to a locale (`/en-eu/`) or `<html lang>` differs from the
+  language of a country domain (`.de/.at/.ch` → de, `.fr` → fr, …).
 
 ## Our own bot (C-BOT, 2026-11-28)
 

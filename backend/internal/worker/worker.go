@@ -222,6 +222,11 @@ func siteNotes(got Crawled, site rules.Site) []string {
 	if got.Host != "" {
 		notes = append(notes, "Die Startseite leitet auf "+got.Host+" weiter; geprüft wurde diese Adresse.")
 	}
+	if len(got.Pages) > 0 {
+		if n := localeNote(got.Pages[0]); n != "" { // C-7d
+			notes = append(notes, n)
+		}
+	}
 	var overlay, empty int
 	for _, p := range got.Pages {
 		if p.Overlay {

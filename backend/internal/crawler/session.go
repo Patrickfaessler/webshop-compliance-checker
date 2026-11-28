@@ -229,6 +229,11 @@ func (s *Session) load(ctx context.Context, timeout time.Duration, target, displ
 	if _, err := chromedp.Call(rctx, fetch.Enable, fetch.EnableParams{}); err != nil {
 		return nil, fmt.Errorf("crawler: enabling request interception: %w", err)
 	}
+	// C-7d: ask for the German version; shops otherwise choose by the scanner's IP
+	if _, err := chromedp.Call(rctx, network.SetExtraHTTPHeaders, network.SetExtraHTTPHeadersParams{
+		Headers: network.Headers{"Accept-Language": appfetch.AcceptLanguage}}); err != nil {
+		return nil, fmt.Errorf("crawler: setting Accept-Language: %w", err)
+	}
 	// C-5c, C-7b: several tabs are open at once; key events must reach this one even when it is not in front
 	if _, err := chromedp.Call(rctx, emulation.SetFocusEmulationEnabled, emulation.SetFocusEmulationEnabledParams{Enabled: true}); err != nil {
 		return nil, fmt.Errorf("crawler: enabling focus emulation: %w", err)

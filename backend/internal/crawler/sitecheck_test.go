@@ -231,3 +231,20 @@ func TestCrawlRecordsPhaseTiming(t *testing.T) {
 		t.Errorf("timing = %+v", tm)
 	}
 }
+
+// Spec: C-7d — the browser asks for the German version.
+func TestCrawlSendsAcceptLanguage(t *testing.T) {
+	var got string
+	_, err, _ := crawlOrSkip(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			got = r.Header.Get("Accept-Language")
+		}
+		htmlPage(strings.Repeat("Tee und Kräuter. ", 10))(w, r)
+	}), "")
+	if err != nil {
+		t.Skipf("crawl failed (browser problem?): %v", err)
+	}
+	if !strings.HasPrefix(got, "de-DE") {
+		t.Errorf("Accept-Language = %q", got)
+	}
+}
