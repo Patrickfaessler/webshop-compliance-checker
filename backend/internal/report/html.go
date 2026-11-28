@@ -63,7 +63,7 @@ type sectionView struct {
 type markView struct {
 	N        int
 	Style    template.CSS // left/top/width/height in percent of the image
-	Inside   bool         // badge inside the frame: the frame starts at the left image edge (RP-7)
+	Badge    string       // badge position (RP-7): "" left of the frame, "in" inside its corner, "below" under it
 	Label    string
 	SevClass string
 }
@@ -254,7 +254,24 @@ func pct(v, total float64) string {
 func markIn(b Box, w, h float64) markView {
 	// safe: only numbers formatted by pct
 	return markView{Style: template.CSS(fmt.Sprintf("left:%s;top:%s;width:%s;height:%s",
-		pct(b.X, w), pct(b.Y, h), pct(b.Width, w), pct(b.Height, h))), Inside: w > 0 && b.X < 0.08*w}
+		pct(b.X, w), pct(b.Y, h), pct(b.Width, w), pct(b.Height, h))), Badge: badgeAt(b, w)}
+}
+
+// Badge placement (RP-7). The badge has a fixed size in CSS px while the image scales, so the room left of a frame is
+// judged as a share of the image: 12 % of a crop or screenshot shown 300 px wide is 36 px, enough for a 3-digit badge.
+const (
+	badgeRoom            = 0.12
+	badgeMinW, badgeMinH = 40.0, 24.0 // a frame smaller than this would be hidden by an inside badge
+)
+
+func badgeAt(b Box, w float64) string {
+	if w <= 0 || b.X >= badgeRoom*w {
+		return ""
+	}
+	if b.Width < badgeMinW || b.Height < badgeMinH {
+		return "below"
+	}
+	return "in"
 }
 
 // crop cuts the area around a box out of the screenshot (with some margin) and returns it with the box position

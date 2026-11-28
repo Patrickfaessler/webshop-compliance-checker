@@ -129,13 +129,66 @@ func TestMarkPosition(t *testing.T) {
 	}
 }
 
-// Spec: RP-7 — a frame at the left image edge gets its number badge inside, so it is not cut off.
-func TestMarkBadgeInsideAtLeftEdge(t *testing.T) {
-	if markIn(Box{X: 128, Y: 0, Width: 100, Height: 20}, 1280, 800).Inside {
-		t.Error("badge inside for a frame away from the edge")
+// Spec: RP-7 — the number badge is never cut off: inside the frame near the left edge, below small frames there.
+func TestMarkBadgePlacement(t *testing.T) {
+	cases := []struct {
+		name string
+		b    Box
+		w    float64
+		want string
+	}{
+		{"away from the edge", Box{X: 200, Y: 50, Width: 100, Height: 30}, 1280, ""},
+		{"at the left edge", Box{X: 32, Y: 0, Width: 1000, Height: 30}, 1064, "in"},
+		{"9 % from the edge (cut off on a narrow screen)", Box{X: 115, Y: 50, Width: 300, Height: 30}, 1280, "in"},
+		{"small frame at the edge", Box{X: 20, Y: 50, Width: 13, Height: 13}, 1280, "below"},
+		{"flat frame at the edge", Box{X: 0, Y: 50, Width: 300, Height: 16}, 1280, "below"},
+		{"unknown image width", Box{X: 0, Y: 0, Width: 100, Height: 30}, 0, ""},
 	}
-	if !markIn(Box{X: 32, Y: 0, Width: 1000, Height: 20}, 1064, 800).Inside {
-		t.Error("badge outside for a frame at the left edge")
+	for _, c := range cases {
+		if got := markIn(c.b, c.w, 800).Badge; got != c.want {
+			t.Errorf("%s: badge = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// Spec: RP-7 — the same placement holds inside a detail crop, where the frame usually has only 32 px of margin.
+func TestCropBadgePlacement(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 1280, 800))
+	cases := []struct {
+		name string
+		b    Box
+		want string
+	}{
+		{"medium-wide element (crop margin 32 px of 364)", Box{X: 400, Y: 300, Width: 300, Height: 30}, "in"},
+		{"wide element", Box{X: 100, Y: 300, Width: 1100, Height: 40}, "in"},
+		{"small element in the middle", Box{X: 600, Y: 300, Width: 13, Height: 13}, ""},
+		{"small element at the page edge", Box{X: 20, Y: 300, Width: 13, Height: 13}, "below"},
+	}
+	for _, c := range cases {
+		_, m, ok := crop(img, c.b, 1280)
+		if !ok {
+			t.Fatalf("%s: no crop", c.name)
+		}
+		if m.Badge != c.want {
+			t.Errorf("%s: badge = %q, want %q", c.name, m.Badge, c.want)
+		}
+	}
+}
+
+// Spec: RP-7 — the badge position reaches the HTML for both the screenshot frame and the crop frame.
+func TestHTMLBadgeAttribute(t *testing.T) {
+	r, err := Build(visualScan(t), metas, t0.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := r.HTML()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := string(b)
+	// finding 3 sits at the top-left corner (0,0, 200x30): its frame and its crop frame get the badge inside
+	if n := strings.Count(h, `data-badge="in"`); n < 2 {
+		t.Errorf(`data-badge="in" found %d times, want frame and crop of finding 3`, n)
 	}
 }
 

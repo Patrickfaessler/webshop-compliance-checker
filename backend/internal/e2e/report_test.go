@@ -65,7 +65,7 @@ func scanShop(t *testing.T, ctx context.Context, c *crawler.Crawler, base, path 
 	for i, p := range res.Pages {
 		order[i] = p.URL
 	}
-	sc.KeyboardMaxPresses = opt.Keyboard.MaxPresses
+	sc.KeyboardMaxPresses = opt.Keyboard.Presses() // resolved limit, as the API stores it
 	for _, p := range res.Pages {
 		if p.Keyboard != nil {
 			sc.KeyboardPages = append(sc.KeyboardPages, p.URL) // as the worker does, so the header counts probed pages

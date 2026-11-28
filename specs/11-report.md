@@ -57,9 +57,11 @@ printed from the same HTML (ADR-7). It builds on the JSON report (`internal/repo
 - **RP-7 Page section.** Left: screenshot with numbered frames (positions in % of the image, so it scales). Right:
   finding cards with number, severity (text, not colour only), rule ID and German name, explanation (`summaryDe`),
   location (URL, selector, snippet), position note (RP-3), and for `element` a cropped detail of the area.
-  Findings are numbered 1…n across the whole report. The number badge sits left of its frame; when the frame starts
-  in the left 8 % of the image (screenshot or crop) the badge sits inside the frame's top-left corner instead, so it is
-  never cut off.
+  Findings are numbered 1…n across the whole report. The number badge sits left of its frame, top-aligned with it
+  (never above the image). When the frame starts in the left 12 % of the image (screenshot or crop; 12 % leaves room for
+  a 3-digit badge down to about 300 px display width) the badge sits inside the frame's top-left corner instead, so it
+  is never cut off. If such a frame is smaller than the badge (narrower than 40 or lower than 24 CSS px), the badge sits
+  just below the frame, so it does not hide the flagged element.
 - **RP-8 Linking without script.** A frame links to its card (`#f-<n>`) and the card links back to the frame
   (`#m-<n>`); the target is highlighted with CSS `:target`.
 - **RP-9 Accessible report (N7).** Real headings in order, contrast ≥ 4.5:1, every frame has a text label
