@@ -209,3 +209,15 @@ func TestCrawlFlagsEmptyAndOverlay(t *testing.T) {
 		t.Errorf("full page: empty=%v overlay=%v, want overlay only", full.Empty, full.Overlay)
 	}
 }
+
+// Spec: C-7a — every crawled page carries its phase timing.
+func TestCrawlRecordsPhaseTiming(t *testing.T) {
+	res, err, _ := crawlOrSkip(t, htmlPage(strings.Repeat("<p>Tee und Kräuter.</p>", 10)), "")
+	if err != nil {
+		t.Skipf("crawl failed (browser problem?): %v", err)
+	}
+	tm := res.Pages[0].Timing
+	if tm.Load <= 0 || tm.Settle < 600*time.Millisecond || tm.Axe <= 0 {
+		t.Errorf("timing = %+v", tm)
+	}
+}

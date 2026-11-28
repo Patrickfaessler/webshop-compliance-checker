@@ -100,7 +100,8 @@ measurement or acceptance named in it before it is built.
 
 - **C-7a Phase timing.** The crawler records per page: load until network idle, settle wait, DOM/links/signals, axe-core,
   keyboard probe (ms each). Not shown to users; the field test stores them (T-4d) so the next change targets the slowest
-  phase instead of guessing.
+  phase instead of guessing. *Implemented 2026-11-28:* `rules.Page.Timing` (`PageTiming`), field test `phases` per page and
+  a metrics line with the mean per phase and the share of runtime outside page phases.
 - **C-7b Parallel page tabs** (uses the C-1 limit of 4 tabs). After the start page (decided alone: C-6a, C-6e, C-BOT),
   pages are loaded by a pool of `CRAWL_PARALLEL` tabs (default 2, max 4). Unlike C-5 nothing is loaded twice.
   - Politeness unchanged: one per-host limiter spaces **navigation starts** ≥ 500 ms apart (2 pages/s, C-1); robots.txt,

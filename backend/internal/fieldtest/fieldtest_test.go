@@ -186,3 +186,23 @@ func TestProbeTimes(t *testing.T) {
 		t.Errorf("markdown: %s", md)
 	}
 }
+
+// Spec: C-7a — phase timing per page lands in the result and as means in the metrics.
+func TestPhaseTiming(t *testing.T) {
+	src := source{pages: []rules.Page{
+		{URL: "https://s.example/", HTML: `<html lang="de"></html>`, Timing: rules.PageTiming{Load: time.Second, Axe: 3 * time.Second}},
+		{URL: "https://s.example/b", HTML: `<html lang="de"></html>`, Timing: rules.PageTiming{Load: 3 * time.Second, Axe: time.Second}},
+	}}
+	res, _ := Scan(context.Background(), runner(src), Shop{URL: "https://s.example/"}, allow, time.Now)
+	if len(res.Phases) != 2 || res.Phases[0].Axe != 3 {
+		t.Fatalf("phases = %+v", res.Phases)
+	}
+	res.RuntimeSec = 10
+	_, sm := Metrics([]Pair{{Result: res}})
+	if sm.PhasePages != 2 || sm.Phase.Load != 2 || sm.Phase.Axe != 2 || sm.OtherShare < 0.199 || sm.OtherShare > 0.201 {
+		t.Errorf("metrics = %+v", sm)
+	}
+	if md := Markdown(nil, sm); !strings.Contains(md, "load 2.0 s, settle 0.0 s, DOM 0.0 s, axe 2.0 s, probe 0.0 s; 20 %") {
+		t.Errorf("markdown: %s", md)
+	}
+}

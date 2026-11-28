@@ -181,13 +181,18 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 	if _, err := chromedp.Call(rctx, fetch.Enable, fetch.EnableParams{}); err != nil {
 		return Rendered{}, fmt.Errorf("crawler: enabling request interception: %w", err)
 	}
+	var tm rules.PageTiming // C-7a
+	mark := time.Now()
+	lap := func(d *time.Duration) { now := time.Now(); *d = now.Sub(mark); mark = now }
 	if err := chromedp.Do(rctx, chromedp.Navigate(target)); err != nil {
 		return Rendered{}, fmt.Errorf("crawler: navigating to %s: %w", shortURL(target), err)
 	}
+	lap(&tm.Load)
 	// let scripts settle; cookie banners and similar usually render within this time
 	if err := chromedp.Do(rctx, chromedp.Sleep(700*time.Millisecond)); err != nil {
 		return Rendered{}, err
 	}
+	lap(&tm.Settle)
 
 	finalURL, err := chromedp.Run(rctx, chromedp.Location())
 	if err != nil {
@@ -206,6 +211,7 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 	if err != nil {
 		return Rendered{}, fmt.Errorf("crawler: reading links: %w", err)
 	}
+	lap(&tm.DOM)
 	if _, err := chromedp.Run(rctx, chromedp.Evaluate[chromedp.Void](axeSource)); err != nil {
 		return Rendered{}, fmt.Errorf("crawler: injecting axe-core: %w", err)
 	}
@@ -218,6 +224,7 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 	if err != nil {
 		return Rendered{}, err
 	}
+	lap(&tm.Axe)
 	pageURL := finalURL
 	if displayURL != "" {
 		pageURL = displayURL
@@ -239,6 +246,7 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 			} else {
 				k.PageType = string(typ)
 				k.Duration = time.Since(t0)
+				tm.Probe = k.Duration
 				kb = k
 			}
 			pstop()
@@ -247,7 +255,7 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 	}
 	return Rendered{
 		Page: rules.Page{URL: pageURL, HTML: docHTML, Axe: report, Keyboard: kb,
-			Empty: sig.TextLen < MinTextLen, Overlay: sig.Overlay, Headers: hdr},
+			Empty: sig.TextLen < MinTextLen, Overlay: sig.Overlay, Headers: hdr, Timing: tm},
 		Links:    links,
 		Status:   st,
 		FinalURL: finalURL,
