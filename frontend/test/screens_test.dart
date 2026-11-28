@@ -291,6 +291,46 @@ void main() {
           findsOneWidget);
     });
 
+    // Spec: S-5, I1 — an information check is shown in its own block with its rows and a copyable example.
+    testWidgets('info rule is shown as Hinweis block, not as a rule result',
+        (tester) async {
+      tester.view.physicalSize = const Size(900, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await openResult(
+          tester,
+          FakeApi(
+            statuses: [statusOf('new123', 'done', score: 100)],
+            findings: const ScanFindings(ruleResults: [
+              RuleResult(
+                  ruleId: 'I1',
+                  state: 'info',
+                  decidedBy: 'structural',
+                  pagesAffected: 0,
+                  noteDe: 'Kein Vorbehalt: KI-Bots dürfen auslesen.',
+                  info: InfoReport(rows: [
+                    InfoRow(
+                        labelDe: 'KI-Training',
+                        valueDe: 'gesperrt: GPTBot',
+                        quoteDe: 'User-agent: GPTBot → Disallow: /'),
+                  ], codes: [
+                    InfoCode(
+                        titleDe: 'robots.txt: nur Trainings-Bots sperren',
+                        code: 'User-agent: GPTBot\nDisallow: /'),
+                  ])),
+            ], findings: []),
+          ));
+      await tester.pumpAndSettle();
+      expect(find.text('Hinweise (keine Pflicht)'), findsOneWidget);
+      expect(find.text('Kein Vorbehalt: KI-Bots dürfen auslesen.'),
+          findsOneWidget);
+      expect(find.text('KI-Training: gesperrt: GPTBot'), findsOneWidget);
+      expect(find.text('User-agent: GPTBot → Disallow: /'), findsOneWidget);
+      expect(find.text('Beispiel kopieren'), findsOneWidget);
+      expect(find.text('Hinweis (keine Pflicht)'), findsNothing,
+          reason: 'I1 must not appear in the rule list');
+    });
+
     // Spec: C-6a, C-BOT — a blocked scan says why and shows no score.
     testWidgets('blocked scan shows the reason and stops polling',
         (tester) async {

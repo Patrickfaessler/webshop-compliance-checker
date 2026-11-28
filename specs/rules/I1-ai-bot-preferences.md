@@ -1,6 +1,6 @@
 # I1 AI and bot usage preferences (robots.txt, TDM reservation)
 
-- **Status:** draft (idea, 2026-11-28)
+- **Status:** implemented 2026-11-28 (`backend/internal/rules/i1`, deterministic; Claude fallback for I1-5 not yet: candidates are shown as "möglicher Vorbehalt")
 - **legal-checked:** **no, verify first** (see "Legal background" and `open-questions.md`)
 - **Area:** information (`I`): not an obligation of the shop, so never `failed` and never in the score (S-5)
 - **Severity:** notice (shown, weight 0)
@@ -77,10 +77,13 @@ the shop invisible in AI search and shopping assistants. The owner decides.
 | robots.txt 404 | `info`, "kein robots.txt – alles erlaubt" |
 | scan blocked by robots.txt for our own bot (C-BOT) | `not_assessable` for content rules, I1 still `info` |
 
-## Finding
+## Output (no finding)
 
-One finding, no element location: a table bot → state (with the matching robots.txt line quoted), plus the TDMRep/meta/
-Content-Usage values and the quoted terms sentence if any.
+I1 reports no finding (it is not a problem). The rule result carries `NoteDe` (the I1-6 summary) and an information table
+(`rules.InfoReport`): rows per bot group (state lists, the deciding robots.txt line quoted), Content-Usage, TDMRep,
+noai/noimageai (only if present), terms sentence (quoted), llms.txt, bot-list version; plus the copyable examples below.
+Shown in the block "Hinweise (keine Pflicht)" of the app, HTML/PDF report and JSON (`ruleResults[].info`).
+Area `legal` (runs when the legal area is chosen).
 
 ## Explanation (German, plain language)
 
@@ -101,5 +104,9 @@ Not a defect, so no fix. The finding offers **copyable examples** (FX-2 paramete
 - `I1-1` … `I1-6` as above; each with unit tests on fixed robots.txt/tdmrep/HTML fixtures.
 - `I1-7` I1 never changes the score and never appears as `failed` (S-5).
 - `I1-8` The pinned bot list carries a version and date; the report prints it ("Bot-Liste Stand …").
-- Corpus: ≥ 3 sites per summary value (`kein Vorbehalt`, `maschinenlesbar`, `nur Text`, `uneinheitlich`).
+- Unit tests per summary value (`kein Vorbehalt`, `maschinenlesbar`, `nur Text`, `uneinheitlich`) with robots.txt/TDMRep/
+  header/terms fixtures (`i1_test.go`); the corpus format has no robots.txt, so I1 is not in the corpus. The test shops expect
+  `info` (e2e, no robots.txt there).
+- `robots.txt` groups are matched per RFC 9309 (equal or prefix product token, groups of one token merged;
+  `internal/robotstxt`, shared with the crawler).
 - Algorithm share (D-7) measured separately for I1-5.

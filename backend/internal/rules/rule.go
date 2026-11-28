@@ -12,6 +12,8 @@ const (
 	Failed        State = "failed"
 	NotApplicable State = "not_applicable"
 	NotAssessable State = "not_assessable"
+	// Info is the only state of information checks (I-rules): no duty, never in the score (S-5).
+	Info State = "info"
 )
 
 // Severity of a rule. Spec: 04-scoring.md.
@@ -74,6 +76,9 @@ type Page struct {
 	Empty bool
 	// Overlay: a fixed cookie/consent layer covered the page centre when it was read (C-6b).
 	Overlay bool
+	// Headers are selected response headers of the document, lowercase keys (I1-3, I1-4: x-robots-tag,
+	// tdm-reservation, tdm-policy, content-usage). Only set by the browser crawler.
+	Headers map[string]string
 }
 
 // KeyboardNode is one element found by the keyboard probe. Spec: specs/rules/A5-keyboard.md.
@@ -124,6 +129,18 @@ type Input struct {
 type Site struct {
 	System string // shop system name ("WooCommerce", "Shopify", …), "" = unknown
 	IsShop bool   // shop signals found (system, product data, cart/checkout)
+	Files  SiteFiles
+}
+
+// SiteFiles are the site-wide files read once per scan (C-1 robots.txt, I1 TDMRep and llms.txt).
+// A status of 0 means the file could not be fetched (network error, timeout); Fetched is false without fetcher.
+type SiteFiles struct {
+	Fetched      bool
+	RobotsStatus int
+	RobotsTxt    string
+	TDMRepStatus int
+	TDMRep       string // /.well-known/tdmrep.json
+	LLMsTxt      bool   // /llms.txt exists as a text file
 }
 
 // Finding is one violation with its location. Spec: 02-requirements.md F8.
@@ -149,7 +166,24 @@ type Result struct {
 	State     State
 	DecidedBy DecidedBy
 	Findings  []Finding
-	NoteDe    string // German note on the result, e.g. A5 limit reached (A5-7); empty = none
+	NoteDe    string      // German note on the result, e.g. A5 limit reached (A5-7); empty = none
+	Info      *InfoReport // details of an information check (S-5, I1); nil for other rules
+}
+
+// InfoReport is what an information check reports: a table and copyable examples (S-5, I1).
+type InfoReport struct {
+	Rows  []InfoRow
+	Codes []InfoCode
+}
+
+// InfoRow is one line of the table. QuoteDe is the source it is based on (e.g. the robots.txt line), may be empty.
+type InfoRow struct {
+	LabelDe, ValueDe, QuoteDe string
+}
+
+// InfoCode is a copyable example with a German title and note.
+type InfoCode struct {
+	TitleDe, Code, NoteDe string
 }
 
 // Rule is implemented by every check module (N5).

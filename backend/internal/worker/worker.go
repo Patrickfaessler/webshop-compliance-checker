@@ -31,6 +31,7 @@ type Crawled struct {
 	Incomplete bool
 	Challenged int    // pages skipped because they returned a bot-protection page (C-6a)
 	Host       string // host scanned after a same-site redirect of the start page (C-6e); "" = start host
+	Files      rules.SiteFiles
 }
 
 // Job identifies a scan to run and the rate-limit key to release afterwards.
@@ -115,6 +116,7 @@ func (r *Runner) Run(ctx context.Context, job Job) {
 	}
 
 	site := shopsys.Detect(pages) // C-6d, C-6f
+	site.Files = got.Files        // robots.txt, TDMRep, llms.txt (I1)
 	in := rules.Input{Pages: pages, Site: &site}
 	notes := siteNotes(got, site)
 	var (
@@ -152,7 +154,7 @@ func (r *Runner) Run(ctx context.Context, job Job) {
 			})
 		}
 		results = append(results, scan.RuleResult{
-			RuleID: m.ID, State: res.State, DecidedBy: res.DecidedBy, PagesAffected: len(affected), NoteDe: res.NoteDe,
+			RuleID: m.ID, State: res.State, DecidedBy: res.DecidedBy, PagesAffected: len(affected), NoteDe: res.NoteDe, Info: res.Info,
 		})
 		outcomes = append(outcomes, scoring.Outcome{Severity: m.Severity, State: res.State})
 	}

@@ -170,7 +170,13 @@ components:
       type: object
       properties:
         ruleId: { type: string }
-        state: { type: string, enum: [passed, failed, not_applicable, not_assessable] }
+        state: { type: string, enum: [passed, failed, not_applicable, not_assessable, info], description: 'info only for information checks (I-rules, S-5), never scored' }
+        info:
+          type: object
+          description: 'Table and copyable examples of an information check (S-5, I1)'
+          properties:
+            rows: { type: array, items: { type: object, properties: { labelDe: { type: string }, valueDe: { type: string }, quoteDe: { type: string } } } }
+            codes: { type: array, items: { type: object, properties: { titleDe: { type: string }, code: { type: string }, noteDe: { type: string } } } }
         decidedBy: { type: string, enum: [structural, dictionary, pattern, ai] }
         pagesAffected: { type: integer }
         noteDe: { type: string, description: 'German note on the result, e.g. A5 limit reached (A5-7)' }

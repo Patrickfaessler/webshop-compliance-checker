@@ -35,7 +35,8 @@ type RuleResult struct {
 	State         rules.State
 	DecidedBy     rules.DecidedBy
 	PagesAffected int
-	NoteDe        string // A5-7
+	NoteDe        string            // A5-7
+	Info          *rules.InfoReport // information checks (S-5, I1); memory only, not in the PostgreSQL store
 }
 
 type Finding struct {
