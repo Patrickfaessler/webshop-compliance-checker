@@ -41,7 +41,7 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 		return func(id string) bool { return m[id] }
 	}
 	res := axecheck.Check(axeIDs, in, func(p rules.Page, n rules.AxeNode) *rules.Fix {
-		return labelFix(fixes.Tag(n.HTML), next(p.URL), taken(p))
+		return labelFix(fixes.Tag(n.HTML), n.HTML, next(p.URL), taken(p))
 	})
 	for _, p := range in.Pages {
 		res.Findings = append(res.Findings, placeholderOnly(p, next(p.URL), taken(p))...)
@@ -77,7 +77,7 @@ func placeholderOnly(p rules.Page, next func() int, taken func(string) bool) []r
 			return true
 		}
 		out = append(out, rules.Finding{
-			PageURL: p.URL, Selector: domutil.Selector(n), Snippet: domutil.OpeningTag(n), Sub: "placeholder-only", Fix: labelFix(n, next, taken),
+			PageURL: p.URL, Selector: domutil.Selector(n), Snippet: domutil.OpeningTag(n), Sub: "placeholder-only", Fix: labelFix(n, domutil.OpeningTag(n), next, taken),
 		})
 		return true
 	})

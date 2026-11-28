@@ -3,7 +3,6 @@ package a1
 
 import (
 	"context"
-	"math"
 	"strconv"
 	"strings"
 
@@ -40,17 +39,20 @@ func fixFor(n rules.AxeNode) *rules.Fix {
 			min = v
 		}
 	}
-	hex, ratio, ok := fixes.SuggestColor(fg, bg, min)
+	hex, _, ok := fixes.SuggestColor(fg, bg, min)
 	if !ok {
 		return &rules.Fix{
 			TextDe: "Wähle eine Textfarbe mit ausreichend Kontrast zum Hintergrund.",
 			NoteDe: "Hintergrund nicht eindeutig (z. B. Bild) – Kontrast bitte selbst prüfen.",
 		}
 	}
-	// one decimal, rounded down so the text never claims more than the colour reaches
-	r := strings.Replace(strconv.FormatFloat(math.Floor(ratio*10)/10, 'f', 1, 64), ".", ",", 1)
-	return &rules.Fix{
-		TextDe: fixes.Fill("Ändere die Textfarbe von {{fg}} auf {{suggestedFg}} (Kontrast {{ratio}}:1).", map[string]string{"fg": fg, "suggestedFg": hex, "ratio": r}),
-		Code:   fixes.Fill("color: {{suggestedFg}};", map[string]string{"suggestedFg": hex}),
+	// FX-2: the colour is adjustable; "ratio" is derived from it (one decimal, rounded down, fixes.RatioDe)
+	t := rules.FixTemplate{
+		TextDe: fixes.Fill("Ändere die Textfarbe von {{fg}} auf {{suggestedFg}} (Kontrast {{ratio}}:1).", map[string]string{"fg": fg}),
+		Code:   "color: {{suggestedFg}};",
+		After:  fixes.AddStyle(n.HTML, "color", "{{suggestedFg}}"), // FX-1b
+		Params: []rules.FixParam{{Name: "suggestedFg", Kind: "color", LabelDe: "Textfarbe", Value: hex, Check: "contrast",
+			Context: map[string]string{"bg": bg, "min": strconv.FormatFloat(min, 'f', -1, 64)}}},
 	}
+	return fixes.FromTemplate(t, "", &rules.FixPreview{Kind: "style", Prop: "color", Value: hex}) // FX-1c
 }

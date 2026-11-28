@@ -490,3 +490,52 @@ func TestFindingCropCached(t *testing.T) {
 		t.Errorf("second request decoded again: %d", c)
 	}
 }
+
+// Spec: FX-1b, FX-1c, FX-2a — findings JSON carries the template with params and "after"; after.jpg serves the
+// preview crop; findings without preview have no after crop.
+func TestFindingsFixTemplateAndAfter(t *testing.T) {
+	e := newEnv(3, 3)
+	id := runScan(t, e)
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 200, 200)), nil); err != nil {
+		t.Fatal(err)
+	}
+	tpl := &rules.FixTemplate{TextDe: "Text {{alt}}", Code: `alt="{{alt}}"`, After: `<img alt="{{alt}}">`,
+		Params: []rules.FixParam{{Name: "alt", Kind: "text", LabelDe: "Alternativtext", Value: "Tee", Check: "alt"}}}
+	box := &scan.Box{X: 10, Y: 10, Width: 50, Height: 20}
+	e.st.Update(id, func(s *scan.Scan) {
+		s.Shots = []scan.Shot{{URL: "https://shop.example/", Image: buf.Bytes(), AfterImage: buf.Bytes(), Width: 200, Height: 200, ViewportWidth: 200}}
+		s.Findings = []scan.Finding{
+			{ID: "f1", RuleID: "A2", URL: "https://shop.example/", Position: "element", Box: box, AfterBox: box,
+				Fix: &rules.Fix{TextDe: "Text Tee", Code: `alt="Tee"`, After: `<img alt="Tee">`, Template: tpl}},
+			{ID: "f2", RuleID: "A2", URL: "https://shop.example/", Position: "element", Box: box},
+		}
+	})
+	var out struct {
+		Findings []struct {
+			HasAfterCrop bool `json:"hasAfterCrop"`
+			Fix          *struct {
+				After    string `json:"after"`
+				Template *struct {
+					Code   string `json:"code"`
+					Params []struct {
+						Name, Kind, Value, Check string
+					} `json:"params"`
+				} `json:"template"`
+			} `json:"fix"`
+		} `json:"findings"`
+	}
+	decode(t, e.do("GET", "/api/scans/"+id+"/findings", ""), &out)
+	f := out.Findings[0]
+	if !f.HasAfterCrop || out.Findings[1].HasAfterCrop || f.Fix == nil || f.Fix.After != `<img alt="Tee">` ||
+		f.Fix.Template == nil || f.Fix.Template.Code != `alt="{{alt}}"` || len(f.Fix.Template.Params) != 1 ||
+		f.Fix.Template.Params[0].Check != "alt" {
+		t.Fatalf("findings = %+v", out.Findings)
+	}
+	if rec := e.do("GET", "/api/scans/"+id+"/findings/f1/after.jpg", ""); rec.Code != 200 || rec.Header().Get("Content-Type") != "image/jpeg" {
+		t.Errorf("after.jpg: %d", rec.Code)
+	}
+	if c := e.do("GET", "/api/scans/"+id+"/findings/f2/after.jpg", "").Code; c != http.StatusNotFound {
+		t.Errorf("after.jpg without preview: %d", c)
+	}
+}

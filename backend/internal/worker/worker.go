@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"compliancechecker/internal/crawler"
+	"compliancechecker/internal/fixes"
 	"compliancechecker/internal/rules"
 	"compliancechecker/internal/scan"
 	"compliancechecker/internal/scoring"
@@ -139,6 +140,13 @@ func (r *Runner) Run(ctx context.Context, job Job) {
 		affected := map[string]struct{}{}
 		for i, f := range res.Findings {
 			affected[f.PageURL] = struct{}{}
+			if f.Fix != nil { // FX-3
+				if w := fixes.WhereDe(m.ID, f.Sub, site.System); w != "" {
+					c := *f.Fix
+					c.WhereDe = w
+					f.Fix = &c
+				}
+			}
 			findings = append(findings, scan.Finding{
 				ID:            fmt.Sprintf("%s-%s-%d", job.ScanID, m.ID, i+1),
 				RuleID:        m.ID,

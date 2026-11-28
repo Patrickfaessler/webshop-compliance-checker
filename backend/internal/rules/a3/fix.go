@@ -15,7 +15,8 @@ import (
 // labelFix builds the A3 fix for a form field (spec A3 "Fix templates"). next numbers fields that need a new
 // id (feld-1, feld-2, … per page); taken reports ids that already exist on the page. field is nil when the
 // snippet could not be read (e.g. cut off by axe): then no code is suggested.
-func labelFix(field *html.Node, next func() int, taken func(string) bool) *rules.Fix {
+// snippet is the finding's snippet, the base of "Nachher" (FX-1b); the label text is adjustable (FX-2).
+func labelFix(field *html.Node, snippet string, next func() int, taken func(string) bool) *rules.Fix {
 	const text = "Gib dem Feld eine sichtbare Beschriftung."
 	if field == nil {
 		return &rules.Fix{TextDe: text, NoteDe: `Beschriftung mit <label for="…"> und der id des Feldes ergänzen.`}
@@ -48,12 +49,20 @@ func labelFix(field *html.Node, next func() int, taken func(string) bool) *rules
 			id = "feld-" + strconv.Itoa(next())
 		}
 	}
-	vals := map[string]string{"id": id, "labelText": label}
-	code := fixes.Fill(`<label for="{{id}}">{{labelText}}</label>`, vals)
+	ids := map[string]string{"id": id} // constant; only the label text is a parameter
+	code := fixes.Fill(`<label for="{{id}}">{{labelText}}</label>`, ids)
+	after := snippet
 	if missingID {
-		code += "\n" + fixes.Fill(`id="{{id}}" am Feld ergänzen`, vals)
+		code += "\n" + fixes.Fill(`id="{{id}}" am Feld ergänzen`, ids)
+		after = fixes.SetAttr(snippet, "id", fixes.Attr(id))
 	}
-	return &rules.Fix{TextDe: text, Code: code, NoteDe: note}
+	if after != "" {
+		after = code[:strings.Index(code, "</label>")+len("</label>")] + "\n" + after
+	}
+	return fixes.FromTemplate(rules.FixTemplate{
+		TextDe: text, Code: code, After: after,
+		Params: []rules.FixParam{{Name: "labelText", Kind: "text", LabelDe: "Beschriftung", Value: label, Check: "label"}},
+	}, note, &rules.FixPreview{Kind: "label", Value: label})
 }
 
 // humanize turns a field name into a label: "e_mail" → "E mail".

@@ -159,6 +159,44 @@ type Fix struct {
 	TextDe string // German instruction
 	Code   string // optional code to copy
 	NoteDe string // optional German note, e.g. "bitte anpassen"
+	// After is the finding's snippet with the fix applied (FX-1b: "Vorher" is the snippet itself). Empty when the
+	// fix cannot be shown as changed markup (keyboard traps, missing pages).
+	After string
+	// WhereDe says where the change is usually made in the detected shop system (FX-3); set by the worker.
+	WhereDe string
+	// Template makes the fix adjustable (FX-2): TextDe, Code and After are its strings filled with the
+	// parameter defaults. nil = fixed text only.
+	Template *FixTemplate
+	// Preview tells the annotator how to show the fix on the page (FX-1c); nil = no visual preview.
+	Preview *FixPreview
+}
+
+// FixTemplate holds the unfilled strings of a fix and its parameters (FX-2a). Placeholders are {{name}};
+// values are HTML-escaped when filled (fixes.Fill), in Go and in the app alike (FX-2b).
+type FixTemplate struct {
+	TextDe, Code, After string
+	Params              []FixParam
+}
+
+// FixParam is one adjustable value of a fix template (FX-2a).
+type FixParam struct {
+	Name    string   // placeholder name
+	Kind    string   // "color", "text" or "select"
+	LabelDe string   // German field label
+	Value   string   // default value (the one the filled fix uses)
+	Options []string // for "select"
+	// Check names the deterministic live check the app runs (FX-2c): "contrast", "alt", "label", "lang" or "".
+	Check string
+	// Context holds what the check needs, e.g. {"bg": "#ffffff", "min": "4.5"} for "contrast".
+	Context map[string]string
+}
+
+// FixPreview is a declarative change the annotator applies to the live page to capture an "after" crop
+// (FX-1c). Only these kinds exist; no script from the rules runs on the page.
+type FixPreview struct {
+	Kind  string // "style" (set a CSS property on the element) or "label" (insert a visible label before it)
+	Prop  string // CSS property for "style", e.g. "color"
+	Value string // CSS value or label text
 }
 
 // Result is the outcome of one rule for one scan.

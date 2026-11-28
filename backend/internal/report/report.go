@@ -42,6 +42,7 @@ type Page struct {
 	ViewportWidth int    `json:"viewportWidth"`
 	Truncated     bool   `json:"truncated"`
 	Image         []byte `json:"-"` // JPEG
+	AfterImage    []byte `json:"-"` // JPEG with the fix previews applied (FX-1c); nil = none
 }
 
 // Box is an element rectangle in CSS px of the page screenshot (RP-3).
@@ -127,6 +128,7 @@ type Finding struct {
 	Sub       string `json:"sub,omitempty"`
 	SummaryDe string `json:"summaryDe"`
 	Position  string `json:"position,omitempty"` // RP-3: element, page, hidden, outside, not_found
+	AfterBox  *Box   `json:"afterBox,omitempty"` // FX-1c: element on the "after" screenshot
 	Box       *Box   `json:"box,omitempty"`
 	// ExplanationDe and Fix come from the rule (F8, RP-13).
 	ExplanationDe string `json:"explanationDe,omitempty"`
@@ -135,10 +137,12 @@ type Finding struct {
 
 // Fix is a suggested fix; Origin is "template" until AI suggestions exist (D-3).
 type Fix struct {
-	Origin string `json:"origin"`
-	TextDe string `json:"textDe"`
-	Code   string `json:"code,omitempty"`
-	NoteDe string `json:"noteDe,omitempty"`
+	Origin  string `json:"origin"`
+	TextDe  string `json:"textDe"`
+	Code    string `json:"code,omitempty"`
+	NoteDe  string `json:"noteDe,omitempty"`
+	After   string `json:"after,omitempty"`   // the snippet with the fix applied (FX-1b)
+	WhereDe string `json:"whereDe,omitempty"` // FX-3
 }
 
 // Build turns a finished scan into a report. metas supplies German names and severities per rule id.
@@ -181,17 +185,20 @@ func Build(sc scan.Scan, metas map[string]rules.Meta, now time.Time) (Report, er
 			ExplanationDe: f.ExplanationDe,
 		}
 		if f.Fix != nil {
-			rf.Fix = &Fix{Origin: "template", TextDe: f.Fix.TextDe, Code: f.Fix.Code, NoteDe: f.Fix.NoteDe}
+			rf.Fix = &Fix{Origin: "template", TextDe: f.Fix.TextDe, Code: f.Fix.Code, NoteDe: f.Fix.NoteDe, After: f.Fix.After, WhereDe: f.Fix.WhereDe}
 		}
 		if f.Box != nil {
 			rf.Box = &Box{X: f.Box.X, Y: f.Box.Y, Width: f.Box.Width, Height: f.Box.Height}
+		}
+		if f.AfterBox != nil {
+			rf.AfterBox = &Box{X: f.AfterBox.X, Y: f.AfterBox.Y, Width: f.AfterBox.Width, Height: f.AfterBox.Height}
 		}
 		r.Findings = append(r.Findings, rf)
 	}
 	for _, sh := range sc.Shots {
 		r.Pages = append(r.Pages, Page{
 			URL: sh.URL, Width: sh.Width, Height: sh.Height, ViewportWidth: sh.ViewportWidth,
-			Truncated: sh.Truncated, Image: sh.Image,
+			Truncated: sh.Truncated, Image: sh.Image, AfterImage: sh.AfterImage,
 		})
 	}
 	return r, nil

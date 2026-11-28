@@ -56,6 +56,7 @@ type Finding struct {
 	// Position is "" when the page was not captured. Not persisted by the PostgreSQL store.
 	Position string
 	Box      *Box
+	AfterBox *Box // FX-1c: the element on Shot.AfterImage; nil = no visual preview
 }
 
 // Box is a rectangle in CSS px of a page screenshot.
@@ -70,7 +71,8 @@ type Shot struct {
 	Width         int    // CSS px
 	Height        int
 	ViewportWidth int
-	Truncated     bool // page was longer than the height limit
+	Truncated     bool   // page was longer than the height limit
+	AfterImage    []byte // FX-1c: the page with the fix previews applied (same size); nil = none
 }
 
 type Scan struct {
