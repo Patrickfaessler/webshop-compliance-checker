@@ -12,11 +12,24 @@ Read "Playwright" in this file as "headless Chromium via chromedp".
 | Domain | exact host of the start URL plus its `www` variant; no other subdomains |
 | Link depth | 3 from start page |
 | Duplicates | a directory and its index file (`/x/`, `/x/index.html`, `index.htm`, `index.php`) are one page |
-| Page load timeout | 15 s load + wait for network idle (max 2 s) |
+| Page load timeout | 15 s load, then settle (C-1a, max 2 s) |
 | Total scan time | 5 min, then report is marked `incomplete` |
 | Total scan time, mode „alle Seiten“ (A5) | 10 min (the user chose the keyboard probe on every page, `rules/A5-keyboard.md`) |
 | Parallel tabs per scan | 4 |
 | Politeness | obey `robots.txt` (a disallowed page is skipped and listed), max 2 requests/s per host, own User-Agent with contact URL |
+
+## Settle after load (C-1a)
+
+Client-rendered shops (React, Vue, Shopify themes) add content after the load event. A page is read (DOM, links, axe,
+keyboard probe) only when it has settled:
+
+- at least 0.7 s after the load event (cookie banners often appear on a timer), at most 2 s;
+- settled = no network request in flight for 0.5 s **and** no DOM change for 0.5 s **and** no visible loading
+  indicator: `[aria-busy="true"]`, `role=progressbar`, or a `role=status` / `.loading` / `.spinner` / `.skeleton`
+  element whose text says it is loading (`wird geladen`, `lädt`, `loading`);
+- reaching 2 s is not an error: the page is read as it is then (pages that never stop changing, e.g. tickers).
+
+The capture for the visual report uses the same rule, so screenshots show what the rules saw. Code: `crawler/settle.go`.
 
 ## Page selection (C-2)
 

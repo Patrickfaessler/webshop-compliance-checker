@@ -150,8 +150,10 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 		mu     sync.Mutex
 		status int
 	)
+	netw := newInflight()
 	// The listener runs inside the tab's message loop: it must be quick and must not run commands itself.
 	if err := chromedp.Listen(tctx, func(ev any) {
+		netw.observe(ev)
 		switch e := ev.(type) {
 		case *fetch.EventRequestPaused:
 			go s.decide(tctx, e)
@@ -182,8 +184,8 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 	if err := chromedp.Do(rctx, chromedp.Navigate(target)); err != nil {
 		return Rendered{}, fmt.Errorf("crawler: navigating to %s: %w", shortURL(target), err)
 	}
-	// let scripts settle; cookie banners and similar usually render within this time
-	if err := chromedp.Do(rctx, chromedp.Sleep(700*time.Millisecond)); err != nil {
+	// let scripts settle: open requests, DOM changes and loading indicators (C-1a)
+	if err := waitSettled(rctx, netw); err != nil {
 		return Rendered{}, err
 	}
 

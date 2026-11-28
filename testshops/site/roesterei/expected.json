@@ -105,12 +105,8 @@
     "versteckte h5 auf ueber-uns (hidden, muss von A4 ignoriert werden)",
     "modaler Cookie-Dialog (aria-modal) ist bei jedem Laden offen, fixiert am unteren Rand"
   ],
-  "note": "expected/expectedScore are the correct results for the implemented rules (A1-A6, R1, R2, R5), checked with the data delay set to 0. knownGaps lists where today's scanner differs and why; the e2e test logs those instead of failing. Remove an entry once it is fixed. Also not detected yet (no rule state change): the React onClick divs (A5 not-focusable). Source: testshops/react (npm run build). R3, R4, R6, R7 defects are planted for later.",
+  "note": "expected/expectedScore are the correct results for the implemented rules (A1-A6, R1, R2, R5), checked with the data delay set to 0 and, since C-1a, with the real 700 ms delay. knownGaps lists where today's scanner differs and why; the e2e test logs those instead of failing. Remove an entry once it is fixed. Also not detected yet (no rule state change): the React onClick divs (A5 not-focusable). Source: testshops/react (npm run build). R3, R4, R6, R7 defects are planted for later.",
   "knownGaps": {
-    "pages": "Crawler wartet fest 700 ms statt auf Ruhe (session.go, Spec C-1 sagt Network-Idle bis 2 s): Produktlinks erscheinen erst nach den Daten, keine Produktseite wird gefunden. Außerdem zählen ?sort=-Links und /roesterei vs. /roesterei/ (Weiterleitung) als eigene Seiten.",
-    "A1": "not_assessable statt failed: der Hinweis mit schlechtem Kontrast steht auf den Produktseiten, die nicht gecrawlt werden (siehe pages).",
-    "A2": "passed statt failed: Vorschaubilder ohne alt stehen auf den nicht gecrawlten Produktseiten.",
-    "A3": "passed statt failed: Mengenfeld ohne Label steht auf den nicht gecrawlten Produktseiten.",
-    "R1": "failed (missing-email) statt passed: das Impressum wird gelesen, bevor die nachgeladenen Daten da sind – ein falsches „fehlt“."
+    "pages": "?sort=name / ?sort=preis auf den Kategorieseiten und /roesterei vs. /roesterei/ (Weiterleitung) zählen als eigene Seiten; der Crawler fasst Seiten nicht nach Ziel-URL nach der Weiterleitung oder ohne reine Sortier-Parameter zusammen."
   }
 }
