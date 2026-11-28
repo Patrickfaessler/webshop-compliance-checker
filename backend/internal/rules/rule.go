@@ -2,7 +2,10 @@
 // Spec: specs/07-architecture.md (Rule interface), specs/04-scoring.md (states, severity).
 package rules
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // State is the outcome of a rule for a scan. Spec: 04-scoring.md.
 type State string
@@ -92,7 +95,8 @@ type KeyboardReport struct {
 	PageType                                       string // start, category, product, cart, checkout; "" = other (mode "alle Seiten")
 	MaxPresses                                     int
 	Presses                                        int
-	Completed                                      bool // focus left the document after the last element before the limit
+	Completed                                      bool          // focus left the document after the last element before the limit
+	Duration                                       time.Duration // probe time on this page (C-5 "measure first"); not shown
 	Unreachable, NoFocusStyle, Traps, NotFocusable []KeyboardNode
 }
 

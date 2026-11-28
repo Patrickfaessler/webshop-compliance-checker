@@ -50,7 +50,7 @@ Systematic scans of arbitrary real shops show how the rules behave outside our o
 - **Implementation (2026-11-28):** `go run ./cmd/fieldtest` (from `backend/`, needs a browser) reads
   `fieldtest/shops.csv` (`url,system,lang,added`, header and `#` comments allowed), scans shops not yet scanned that day
   one at a time with a pause (`-pause`, default 1 min; `-only`, `-n` to select) and writes
-  `fieldtest/out/<date>/<slug>.json` (result: status, runtime, pages, rule states with `decidedBy`, findings, crash),
+  `fieldtest/out/<date>/<slug>.json` (result: status, runtime, pages, rule states with `decidedBy`, findings, crash, keyboard probe time per page for C-5),
   `<slug>.report.json` (full report) and `<slug>.review.json` (T-4c: `verdict` `tp`/`fp` per finding, `missed`
   `none`/description per rule, reviewer + date; never overwritten). No screenshots. A panic is recorded as a crash and
   the run goes on. `-metrics` prints the T-4d tables as Markdown (aggregates only, no shop names). Code in

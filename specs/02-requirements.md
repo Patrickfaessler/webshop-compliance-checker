@@ -39,5 +39,5 @@ Removed from V2: user accounts, scheduled scans, e-mail notifications (ADR-1). N
 | N6 | Security | SSRF protection (`05-crawler.md`); HTTPS; no secrets in repo | Unit tests for address filter | draft |
 | N7 | Accessibility of the tool | The Flutter UI passes A1–A6 | Self-scan in CI | draft |
 | N8 | Quality | Backend coverage ≥ 70 %; CI runs all tests on each push | `go test -cover`, CI | draft |
-| N10 | Performance | Expensive probes (A5, later forms) may run in parallel tabs without changing results (C-5, idea) | Same results with `PROBE_PARALLEL=1` and `4` on the test shops; runtime of "alle Seiten" measured before/after | draft |
+| N10 | Performance | Expensive probes (A5, later forms) may run in parallel tabs without changing results (C-5, idea) | Same results with `PROBE_PARALLEL=1` and `4` on the test shops; runtime of "alle Seiten" measured before/after | postponed (measured 2026-11-28, see C-5) |
 | N9 | AI minimisation | Claude is called only on fallback (D-rules); share of findings needing Claude is reported | Metric in corpus run | draft |

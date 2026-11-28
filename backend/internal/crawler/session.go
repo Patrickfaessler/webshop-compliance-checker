@@ -233,10 +233,12 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 		if typ, ok := plan.decide(pageURL, readSignals(rctx)); ok {
 			pctx, pcancel := context.WithTimeout(tctx, probeTimeout)
 			pstop := context.AfterFunc(ctx, pcancel)
+			t0 := time.Now()
 			if k, err := s.probeKeyboard(pctx, plan.presses); err != nil {
 				log.Printf("crawler: keyboard probe on %s: %v", shortURL(pageURL), err)
 			} else {
 				k.PageType = string(typ)
+				k.Duration = time.Since(t0)
 				kb = k
 			}
 			pstop()
