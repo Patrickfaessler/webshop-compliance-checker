@@ -195,6 +195,11 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 	if err != nil {
 		return Rendered{}, fmt.Errorf("crawler: reading DOM: %w", err)
 	}
+	// C-6b/C-6c: text length and cookie overlay, read before axe touches the page; a failure only loses the hints
+	sig, err := chromedp.Run(rctx, chromedp.Evaluate[contentSignals](contentSignalsScript))
+	if err != nil {
+		sig = contentSignals{TextLen: MinTextLen}
+	}
 	links, err := chromedp.Run(rctx, chromedp.Evaluate[[]string](`Array.from(document.querySelectorAll('a[href]')).map(a => a.href)`))
 	if err != nil {
 		return Rendered{}, fmt.Errorf("crawler: reading links: %w", err)
@@ -237,7 +242,8 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 		}
 	}
 	return Rendered{
-		Page:     rules.Page{URL: pageURL, HTML: docHTML, Axe: report, Keyboard: kb},
+		Page: rules.Page{URL: pageURL, HTML: docHTML, Axe: report, Keyboard: kb,
+			Empty: sig.TextLen < MinTextLen, Overlay: sig.Overlay},
 		Links:    links,
 		Status:   st,
 		FinalURL: finalURL,

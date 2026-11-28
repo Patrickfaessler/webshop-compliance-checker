@@ -19,9 +19,11 @@ type fakeSource struct {
 	total      int                      // reported through progress when > 0
 	gotKB      *crawler.KeyboardOptions // records the keyboard options it was called with
 	delay      time.Duration            // waits this long (or until ctx ends)
+	challenged int
+	host       string
 }
 
-func (f fakeSource) Pages(ctx context.Context, _ string, kb crawler.KeyboardOptions, progress func(done, total int)) ([]rules.Page, bool, error) {
+func (f fakeSource) Pages(ctx context.Context, _ string, kb crawler.KeyboardOptions, progress func(done, total int)) (Crawled, error) {
 	if f.gotKB != nil {
 		*f.gotKB = kb
 	}
@@ -29,13 +31,13 @@ func (f fakeSource) Pages(ctx context.Context, _ string, kb crawler.KeyboardOpti
 		select {
 		case <-time.After(f.delay):
 		case <-ctx.Done():
-			return nil, true, ctx.Err()
+			return Crawled{Incomplete: true}, ctx.Err()
 		}
 	}
 	if progress != nil && f.total > 0 {
 		progress(len(f.pages), f.total)
 	}
-	return f.pages, f.incomplete, f.err
+	return Crawled{Pages: f.pages, Incomplete: f.incomplete, Challenged: f.challenged, Host: f.host}, f.err
 }
 
 func page(html string) rules.Page { return rules.Page{URL: "https://shop.example/", HTML: html} }

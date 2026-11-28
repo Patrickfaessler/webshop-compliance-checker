@@ -151,17 +151,21 @@ components:
       type: object
       properties:
         id: { type: string }
-        status: { type: string, enum: [queued, running, done, incomplete, failed] }
+        status: { type: string, enum: [queued, running, done, incomplete, failed, blocked], description: 'blocked = the site does not allow a scan (bot protection, robots.txt, redirect to another site; C-6a, C-6e, C-BOT), errorDe says why' }
         queuePosition: { type: integer }
         pagesDone: { type: integer }
         pagesTotal: { type: integer }
         score: { type: integer, minimum: 0, maximum: 100, nullable: true }
         expiresAt: { type: string, format: date-time }
-        errorDe: { type: string, description: 'German reason when status = failed' }
+        errorDe: { type: string, description: 'German reason when status = failed or blocked' }
         disclaimerDe: { type: string }
         keyboardAllPages: { type: boolean }
         keyboardMaxPresses: { type: integer }
         keyboardPagesProbed: { type: integer, description: 'pages that got a keyboard result (A5)' }
+        shopSystem: { type: string, description: 'detected shop system, e.g. WooCommerce (C-6f); absent = unknown' }
+        isShop: { type: boolean, description: 'shop signals found (C-6d); false = R5-R7 not_applicable' }
+        scannedHost: { type: string, description: 'host actually scanned after a same-site redirect of the start page (C-6e)' }
+        notesDe: { type: array, items: { type: string }, description: 'German hints about the crawl (overlay, empty pages, bot protection, no shop; C-6)' }
     RuleResult:
       type: object
       properties:

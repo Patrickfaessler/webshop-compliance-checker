@@ -39,6 +39,8 @@ type Result struct {
 	Pages      []rules.Page
 	Incomplete bool     // stopped by the time limit
 	Skipped    []string // URLs skipped because of robots.txt
+	Challenged []string // URLs that returned a bot-protection page (C-6a), not checked
+	Host       string   // host scanned when the start page redirected within the same site (C-6e); "" = start host
 }
 
 // priorityWords make a link important for the legal rules (C-2): they are visited first.
@@ -104,8 +106,9 @@ func (c *Crawler) Crawl(ctx context.Context, startURL string, opt Options, robot
 	if err := c.validate(ctx, startURL); err != nil {
 		return Result{}, err
 	}
+	base := su.Hostname() // may change once: start page redirects within the same site (C-6e)
 	same := func(host string) bool {
-		h, s := strings.ToLower(host), strings.ToLower(su.Hostname())
+		h, s := strings.ToLower(host), strings.ToLower(base)
 		return h == s || h == "www."+s || "www."+h == s
 	}
 	plan := &probePlan{decide: sampler.decide, presses: opt.Keyboard.Presses(),
@@ -117,7 +120,7 @@ func (c *Crawler) Crawl(ctx context.Context, startURL string, opt Options, robot
 	var robots *Robots
 	if robotsClient != nil {
 		if p, err := robotsClient.Get(ctx, su.Scheme+"://"+su.Host+"/robots.txt"); err == nil && p.Status == 200 {
-			robots = ParseRobots(string(p.Body), "ComplianceCheckerBot")
+			robots = ParseRobots(string(p.Body), fetch.BotToken) // C-BOT: our group, else *
 		}
 	}
 
@@ -137,6 +140,7 @@ func (c *Crawler) Crawl(ctx context.Context, startURL string, opt Options, robot
 
 	var res Result
 	var last time.Time
+	startDone := false // the first page decides about blocking and redirects (C-6a, C-6e, C-BOT)
 	for (len(hi) > 0 || len(lo) > 0) && len(res.Pages) < opt.MaxPages {
 		if ctx.Err() != nil {
 			res.Incomplete = true
@@ -149,6 +153,9 @@ func (c *Crawler) Crawl(ctx context.Context, startURL string, opt Options, robot
 			it, lo = lo[0], lo[1:]
 		}
 		if pu, err := url.Parse(it.url); err == nil && robots != nil && !robots.Allowed(pu.RequestURI()) {
+			if !startDone {
+				return res, &BlockedError{Reason: BlockedRobots, Detail: it.url} // C-BOT
+			}
 			res.Skipped = append(res.Skipped, it.url)
 			continue
 		}
@@ -167,6 +174,24 @@ func (c *Crawler) Crawl(ctx context.Context, startURL string, opt Options, robot
 				break
 			}
 			continue // one broken page does not stop the scan
+		}
+		vendor, challenged := Challenge(r.Status, r.Page.HTML)
+		if !startDone {
+			startDone = true
+			if challenged {
+				return res, &BlockedError{Reason: BlockedProtection, Detail: vendor} // C-6a
+			}
+			if fu, err := url.Parse(r.FinalURL); err == nil && !same(fu.Hostname()) {
+				if !sameSite(fu.Hostname(), base) {
+					return res, &BlockedError{Reason: BlockedRedirect, Detail: fu.Scheme + "://" + fu.Host} // C-6e
+				}
+				base = fu.Hostname() // same registrable domain: scan the host the shop lives on
+				res.Host = base
+			}
+		}
+		if challenged {
+			res.Challenged = append(res.Challenged, it.url) // a challenge page would only give false findings
+			continue
 		}
 		if fu, err := url.Parse(r.FinalURL); err != nil || !same(fu.Hostname()) || r.Status >= 400 {
 			continue // redirected off-site or error page

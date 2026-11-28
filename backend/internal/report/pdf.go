@@ -117,6 +117,12 @@ func (r Report) PDF(opt PDFOptions) ([]byte, error) {
 		areas = append(areas, areaDe(a))
 	}
 	line("Prüfbereiche:", strings.Join(areas, ", "))
+	if r.Scan.ShopSystem != "" { // C-6f
+		line("Shopsystem:", r.Scan.ShopSystem+" (automatisch erkannt)")
+	}
+	for _, n := range r.Scan.NotesDe { // C-6
+		line("Hinweis:", n)
+	}
 	line("Bericht erstellt:", dateTimeDe(r.GeneratedAt))
 
 	// disclaimer box (N3)

@@ -140,6 +140,18 @@ class _ResultPageState extends State<ResultPage> {
       return const [Center(child: CircularProgressIndicator())];
     }
 
+    if (s.status == 'blocked') {
+      // C-6a, C-6e, C-BOT: the site does not allow a check; no results, never a guess
+      return [
+        Text('Diese Seite konnte nicht geprüft werden.',
+            style: theme.textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(s.errorDe ?? 'Die Seite lässt keine automatische Prüfung zu.'),
+        const SizedBox(height: 24),
+        Text(s.disclaimerDe ?? disclaimerDe, style: theme.textTheme.bodySmall),
+      ];
+    }
+
     if (s.status == 'failed') {
       return [
         Text('Die Prüfung ist fehlgeschlagen.',
@@ -179,6 +191,17 @@ class _ResultPageState extends State<ResultPage> {
       if (s.status == 'incomplete')
         const Text(
             'Die Prüfung wurde wegen des Zeitlimits nicht vollständig durchgeführt.'),
+      if (s.shopSystem != null && s.shopSystem!.isNotEmpty)
+        Text('Shopsystem: ${s.shopSystem} (automatisch erkannt)'),
+      if (s.notesDe.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text('Hinweise zur Prüfung', style: theme.textTheme.titleMedium),
+        for (final n in s.notesDe)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('• $n'),
+          ),
+      ],
       const SizedBox(height: 8),
       _DownloadCard(
         status: s,

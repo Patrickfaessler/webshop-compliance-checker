@@ -21,7 +21,7 @@ Status column: draft / reviewed / implemented / verified (see `README.md`).
 | F13 | Download the finished report as **JSON** | Must | Versioned format (`format`, `version`) with scan data, rule results and findings incl. selector and snippet; same content as the PDF | draft |
 | F14 | View and download the finished report as **HTML** with a screenshot of each affected page and the faulty elements marked (`11-report.md`) | Must | Every finding with a visible element has a numbered frame on the right page; frame and finding card link to each other; self-contained file without script; passes A1–A6 (RP-A2, RP-A3) | draft |
 
-| F15 | Scan any public URL; unsupported or protected sites end with an honest German message instead of wrong results (C-6) | Must | Field test T-4 on ≥ 30 real shops: 0 crashes, every `blocked`/`incomplete` scan says why | draft |
+| F15 | Scan any public URL; unsupported or protected sites end with an honest German message instead of wrong results (C-6) | Must | Field test T-4 on ≥ 30 real shops: 0 crashes, every `blocked`/`incomplete` scan says why | implemented (C-6, C-BOT; field test T-4 open) |
 | F16 | Information on AI/bot usage preferences: what robots.txt, TDMRep, Content-Usage and the terms say to known AI bots, and the legal default (I1) | Should | Per-bot table with quoted robots.txt line; never in the score (S-5) | draft |
 | F17 | Fix workflow: before/after view and an adjustable suggestion with live check (`12-fix-workflow.md`, FX-1, FX-2) | Must | Edited parameters update code and diff without a server call; A1 shows the new contrast ratio | draft |
 

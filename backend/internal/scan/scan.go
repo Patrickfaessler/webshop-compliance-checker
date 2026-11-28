@@ -27,6 +27,7 @@ const (
 	Done       Status = "done"
 	Incomplete Status = "incomplete"
 	Failed     Status = "failed"
+	Blocked    Status = "blocked" // the site does not allow a scan (C-6a, C-6e, C-BOT); ErrorDe says why
 )
 
 type RuleResult struct {
@@ -90,9 +91,14 @@ type Scan struct {
 	KeyboardAllPages   bool
 	KeyboardMaxPresses int
 	KeyboardPages      []string
-	CreatedAt          time.Time
-	FinishedAt         time.Time
-	ExpiresAt          time.Time
+	// What the crawl found out about the site (C-6). Memory only, not in the PostgreSQL store.
+	ShopSystem  string   // "" = unknown (C-6f)
+	IsShop      bool     // shop signals found (C-6d)
+	ScannedHost string   // host actually scanned after a same-site redirect (C-6e); "" = Host
+	NotesDe     []string // German hints about the crawl, shown at the top of the report
+	CreatedAt   time.Time
+	FinishedAt  time.Time
+	ExpiresAt   time.Time
 }
 
 // NewID returns a random 128-bit URL-safe id (F11).

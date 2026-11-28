@@ -291,6 +291,42 @@ void main() {
           findsOneWidget);
     });
 
+    // Spec: C-6a, C-BOT — a blocked scan says why and shows no score.
+    testWidgets('blocked scan shows the reason and stops polling',
+        (tester) async {
+      final api = FakeApi(statuses: [
+        statusOf('new123', 'blocked',
+            errorDe:
+                'Die Seite lässt automatische Prüfungen nicht zu (Bot-Schutz: Cloudflare). Wir umgehen solche Sperren nicht.')
+      ]);
+      await openResult(tester, api);
+      await tester.pumpAndSettle();
+      expect(find.text('Diese Seite konnte nicht geprüft werden.'),
+          findsOneWidget);
+      expect(find.textContaining('Bot-Schutz: Cloudflare'), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+      final calls = api.getCalls;
+      await tester.pump(const Duration(seconds: 6));
+      expect(api.getCalls, calls, reason: 'blocked is a final state');
+    });
+
+    // Spec: C-6, C-6f — shop system and crawl hints are shown with the results.
+    testWidgets('result shows shop system and crawl notes', (tester) async {
+      await openResult(
+          tester,
+          FakeApi(statuses: [
+            statusOf('new123', 'done',
+                score: 80,
+                shopSystem: 'WooCommerce',
+                notesDe: ['Ein Cookie-Banner überdeckte die Seite (1 Seite).'])
+          ]));
+      await tester.pumpAndSettle();
+      expect(find.text('Shopsystem: WooCommerce (automatisch erkannt)'),
+          findsOneWidget);
+      expect(find.text('Hinweise zur Prüfung'), findsOneWidget);
+      expect(find.textContaining('Cookie-Banner überdeckte'), findsOneWidget);
+    });
+
     // Spec: F11 — unknown or expired id.
     testWidgets('unknown scan shows the 404 message', (tester) async {
       await openResult(

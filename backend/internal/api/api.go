@@ -119,6 +119,11 @@ type scanStatus struct {
 	KeyboardAllPages    bool `json:"keyboardAllPages"`
 	KeyboardMaxPresses  int  `json:"keyboardMaxPresses"`
 	KeyboardPagesProbed int  `json:"keyboardPagesProbed"`
+	// what the crawl found out about the site (C-6)
+	ShopSystem  string   `json:"shopSystem,omitempty"`
+	IsShop      bool     `json:"isShop"`
+	ScannedHost string   `json:"scannedHost,omitempty"`
+	NotesDe     []string `json:"notesDe,omitempty"`
 }
 
 type ruleResultJSON struct {
@@ -164,6 +169,7 @@ func toStatus(sc scan.Scan) scanStatus {
 		ID: sc.ID, Status: string(sc.Status), PagesDone: sc.PagesDone, PagesTotal: sc.PagesTotal,
 		Score: sc.Score, ErrorDe: sc.ErrorDe, ExpiresAt: sc.ExpiresAt, DisclaimerDe: scan.DisclaimerDe,
 		KeyboardAllPages: sc.KeyboardAllPages, KeyboardMaxPresses: sc.KeyboardMaxPresses, KeyboardPagesProbed: len(sc.KeyboardPages),
+		ShopSystem: sc.ShopSystem, IsShop: sc.IsShop, ScannedHost: sc.ScannedHost, NotesDe: sc.NotesDe,
 	}
 }
 

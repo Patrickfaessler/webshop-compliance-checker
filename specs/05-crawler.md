@@ -1,6 +1,7 @@
 # 05 Crawler, browser states, safety
 
 Status: draft · implemented 2026-11-05: C-SSRF filter (`internal/ssrf`), SSRF-safe fetcher, rate limits, browser crawler (`internal/crawler`, chromedp, see ADR-4) with request interception, robots.txt, 50-page / depth-3 limits, legal links first, axe-core injection.
+Implemented 2026-11-28: C-6 (blocked status, challenge/overlay/empty detection, same-site redirect, shop system and shop signals in `internal/shopsys`) and C-BOT (User-Agent with contact URL, `BOT_INFO_URL`, info page `frontend/web/bot.html`).
 Not yet: egress proxy (DNS-rebinding window remains for the browser), parallel tabs (pages are loaded one at a time), cookie states C-4, checkout C-3, product/category page selection by shop selectors (C-2 uses link keywords only).
 Read "Playwright" in this file as "headless Chromium via chromedp".
 
@@ -65,10 +66,13 @@ Any public URL can be scanned, not only WooCommerce. The crawler must fail **hon
   `blocked` with "Die Seite lässt automatische Prüfungen nicht zu"; no rule results. We never try to bypass it.
 - **C-6b Consent wall / overlay** covering the page: pages are still checked; A-rules on elements hidden behind the
   overlay are reported only if axe sees them; the report notes "Cookie-Banner überdeckt die Seite".
-- **C-6c Single-page apps:** wait for network idle (C-1); a page whose body text is < 200 characters after load is marked
-  "leer nach Laden" and its R-rules are `not_assessable`.
-- **C-6d Not a shop** (no cart/product signals on any page): R5–R7 are `not_applicable` with "kein Shop erkannt"; A-rules,
-  R1, R2 and I1 still run.
+- **C-6c Single-page apps:** wait for network idle (C-1); a page whose visible body text is < 60 characters after load (a short but complete legal notice has
+  ~100–200, a single-page app that did not render almost none) is marked
+  "leer nach Laden" (`Page.Empty`). An empty start page makes all legal rules `not_assessable`; an empty legal page counts as
+  found but not loaded (`legal.FindLinked`), so R1/R2/R5 say "nicht prüfbar", never "fehlt". A report note counts empty pages.
+  Challenge pages after the start page are skipped and counted in a note (C-6a).
+- **C-6d Not a shop** (no shop system, no schema.org Product/Offer, no cart/checkout link or button on any page): R5–R7 are
+  `not_applicable` with "kein Shop erkannt"; A-rules, R1, R2 and I1 still run. Rules without site data (corpus) assume a shop.
 - **C-6e Redirect to another host** on the start page: follow once if it is the `www` variant or the same registrable
   domain (scan that host), else stop with a German message naming the target.
 - **C-6f Shop system detection** (WooCommerce, Shopify, Shopware, Magento, JTL, Wix, …) by signatures, recorded in the
@@ -76,8 +80,9 @@ Any public URL can be scanned, not only WooCommerce. The crawler must fail **hon
 
 ## Our own bot (C-BOT, 2026-11-28)
 
-- Product token `ComplianceCheckerBot`; User-Agent with a contact URL (the "contact URL to be added" placeholder in
-  `fetch.UserAgent` must be replaced before the field test, T-4).
+- Product token `ComplianceCheckerBot`; User-Agent `ComplianceCheckerBot/0.2 (+<info URL>; …, no AI training)`. The info
+  URL defaults to `https://check.patrick-faessler.dev/bot.html` (`frontend/web/bot.html`, German + English: what the bot
+  does, how to block it, contact via GitHub issues) and can be changed with `BOT_INFO_URL`.
 - robots.txt: we use our own group if present, else `*` (RFC 9309). Groups for AI bots (`GPTBot`, …) do not apply to us.
   A start page disallowed for us → scan ends `blocked` ("robots.txt erlaubt keine Prüfung"), I1 still reports.
 - We are not mining for training: pages are processed for one report and dropped after 1 hour (ADR-6).

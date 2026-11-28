@@ -69,6 +69,11 @@ type Page struct {
 	Axe          *AxeReport // nil if axe-core did not run on this page (no browser)
 	// Keyboard is the A5 probe result; nil = not probed (not in the sample, no browser, probe failed).
 	Keyboard *KeyboardReport
+	// Empty: the visible body text had fewer than 60 characters after loading (C-6c), e.g. a single-page app that
+	// did not render. Legal rules do not read such a page. Only set by the browser crawler.
+	Empty bool
+	// Overlay: a fixed cookie/consent layer covered the page centre when it was read (C-6b).
+	Overlay bool
 }
 
 // KeyboardNode is one element found by the keyboard probe. Spec: specs/rules/A5-keyboard.md.
@@ -110,6 +115,15 @@ type AxeNode struct {
 // (browser states, request logs, llm client); see specs/05-crawler.md.
 type Input struct {
 	Pages []Page
+	// Site is what the crawl found out about the whole site (C-6d, C-6f); nil = not detected (corpus, tests),
+	// rules then assume a shop.
+	Site *Site
+}
+
+// Site describes the scanned site as a whole. Spec: specs/05-crawler.md C-6d, C-6f.
+type Site struct {
+	System string // shop system name ("WooCommerce", "Shopify", …), "" = unknown
+	IsShop bool   // shop signals found (system, product data, cart/checkout)
 }
 
 // Finding is one violation with its location. Spec: 02-requirements.md F8.
