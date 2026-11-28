@@ -167,12 +167,13 @@ func (r *Runner) Run(ctx context.Context, job Job) {
 		outcomes = append(outcomes, scoring.Outcome{Severity: m.Severity, State: res.State})
 	}
 
+	order := make([]string, len(pages))
+	for i, p := range pages {
+		order[i] = p.URL
+	}
+	scan.AssignGroups(findings, order) // RP-14
 	var shots []scan.Shot
 	if r.Annotator != nil && len(findings) > 0 && ctx.Err() == nil {
-		order := make([]string, len(pages))
-		for i, p := range pages {
-			order[i] = p.URL
-		}
 		shots, findings = r.Annotator.Annotate(ctx, findings, order)
 	}
 

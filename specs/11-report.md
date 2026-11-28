@@ -89,6 +89,9 @@ printed from the same HTML (ADR-7). It builds on the JSON report (`internal/repo
   - JSON and API keep every finding and add `group` (same id for all members) so nothing is lost.
   - Score unchanged: it depends on rule states (S-1), not on finding counts.
   - Acceptance: a test shop with the same unlabelled search field on every page shows one A3 card listing all pages.
+  - *Implemented 2026-11-28:* `scan.AssignGroups` (worker, leader = earliest page in crawl order); HTML card with the
+    first 5 pages and the rest in `<details>`; text PDF prints the leader with "Gleiches Element auf N Seiten"; JSON
+    report and API `group`; the app shows one tile "Gleiches Element auf N Seiten" and the title with both counts.
 
 ## Rendering limits (RP-12)
 

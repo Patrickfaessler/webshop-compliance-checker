@@ -38,6 +38,7 @@ type htmlView struct {
 	Infos                                                     []infoView // S-5
 	Sections                                                  []sectionView
 	FindingCount                                              int
+	ElementCount                                              int // RP-14: findings with groups counted once
 	CropsOmitted                                              bool
 }
 
@@ -91,6 +92,10 @@ type cardView struct {
 	HasAfterCrop bool
 	AfterSrc     template.URL
 	AfterMark    markView
+	// RP-14: the same element on several pages; GroupPages lists all of them (this page first)
+	GroupPages []string
+	GroupFirst []string // shown directly
+	GroupRest  []string // collapsed
 }
 
 // HTML renders the visual report (F14). The result contains no script and no external resources (RP-5).
@@ -99,7 +104,8 @@ func (r Report) HTML() ([]byte, error) {
 		Host: r.Scan.Host, StartURL: r.Scan.StartURL,
 		CreatedDe: dateTimeDe(r.Scan.CreatedAt), GeneratedDe: dateTimeDe(r.GeneratedAt),
 		PagesScanned: r.Scan.PagesScanned, Disclaimer: r.DisclaimerDe, FindingCount: len(r.Findings),
-		KeyboardDe: r.KeyboardLineDe(), KeyboardPages: r.Scan.KeyboardPages,
+		ElementCount: ElementCount(r.Findings),
+		KeyboardDe:   r.KeyboardLineDe(), KeyboardPages: r.Scan.KeyboardPages,
 		ShopSystem: r.Scan.ShopSystem, NotesDe: r.Scan.NotesDe,
 	}
 	v.StatusDe = "abgeschlossen"
@@ -161,8 +167,22 @@ func (r Report) sections(names map[string]string) ([]sectionView, bool) {
 			order = append(order, p.URL)
 		}
 	}
+	groupPages := map[string][]string{} // RP-14: leader id → pages of all members, leader's page first
+	for _, f := range r.Findings {
+		if f.Group == "" {
+			continue
+		}
+		if f.ID == f.Group {
+			groupPages[f.Group] = append([]string{f.URL}, groupPages[f.Group]...)
+		} else {
+			groupPages[f.Group] = append(groupPages[f.Group], f.URL)
+		}
+	}
 	byURL := map[string][]Finding{}
 	for _, f := range r.Findings {
+		if f.Group != "" && f.ID != f.Group {
+			continue // shown on the leader's card (RP-14)
+		}
 		if len(byURL[f.URL]) == 0 {
 			if _, ok := shots[f.URL]; !ok {
 				order = append(order, f.URL)
@@ -206,6 +226,13 @@ func (r Report) sections(names map[string]string) ([]sectionView, bool) {
 				N: n, RuleID: f.RuleID, NameDe: names[f.RuleID], SeverityDe: severityDe(f.Severity), SevClass: sevClass(f.Severity),
 				Summary: f.SummaryDe, URL: f.URL, Selector: f.Selector, Snippet: truncate(f.Snippet, 400), Fix: f.Fix,
 				PosNote: positionNoteDe(f.Position, sec.HasShot),
+			}
+			if ps := groupPages[f.Group]; len(ps) > 1 {
+				c.GroupPages = ps
+				c.GroupFirst, c.GroupRest = ps, nil
+				if len(ps) > 5 {
+					c.GroupFirst, c.GroupRest = ps[:5], ps[5:]
+				}
 			}
 			if sec.HasShot && f.Position == "element" && f.Box != nil {
 				c.HasMark = true
@@ -416,4 +443,15 @@ func cropTo(img image.Image, b Box, pageW float64, cropOut *[]byte) (template.UR
 	cw, ch := float64(r.Dx())/scale, float64(r.Dy())/scale
 	inner := Box{X: b.X - cx0, Y: b.Y - cy0, Width: b.Width, Height: b.Height}
 	return dataURI(buf.Bytes()), markIn(inner, cw, ch), true
+}
+
+// ElementCount counts findings with every RP-14 group counted once.
+func ElementCount(fs []Finding) int {
+	n := 0
+	for _, f := range fs {
+		if f.Group == "" || f.ID == f.Group {
+			n++
+		}
+	}
+	return n
 }
