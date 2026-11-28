@@ -74,6 +74,16 @@ func TestBlockedMessages(t *testing.T) {
 
 func crawlOrSkip(t *testing.T, h http.Handler, robots string) (Result, error, *httptest.Server) {
 	t.Helper()
+	return crawlWith(t, h, robots, "/")
+}
+
+func crawlOrSkipAt(t *testing.T, h http.Handler, path string) (Result, error, *httptest.Server) {
+	t.Helper()
+	return crawlWith(t, h, "", path)
+}
+
+func crawlWith(t *testing.T, h http.Handler, robots, path string) (Result, error, *httptest.Server) {
+	t.Helper()
 	if _, err := FindBrowser(""); err != nil {
 		t.Skip("no browser installed")
 	}
@@ -82,7 +92,7 @@ func crawlOrSkip(t *testing.T, h http.Handler, robots string) (Result, error, *h
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	t.Cleanup(cancel)
 	opt := Options{MaxPages: 5, MaxDepth: 2, PageTimeout: 20 * time.Second, MinInterval: 10 * time.Millisecond}
-	res, err := (&Crawler{Validate: allowLoopback}).Crawl(ctx, srv.URL+"/", opt, fakeGetter{robots}, nil)
+	res, err := (&Crawler{Validate: allowLoopback}).Crawl(ctx, srv.URL+path, opt, fakeGetter{robots}, nil)
 	return res, err, srv
 }
 

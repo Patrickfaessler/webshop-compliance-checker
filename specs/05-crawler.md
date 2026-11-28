@@ -121,6 +121,9 @@ measurement or acceptance named in it before it is built.
     `livechat`, …) are dropped before queueing;
   - locale variants: when the start page lists `hreflang` alternates, only links under the start page's own locale
     prefix are followed (`/en-eu/…` not `/en/…`).
+  - A canonical URL pointing to the start page from another page is ignored (common misconfiguration; it would collapse
+    the crawl into one page). *Implemented 2026-11-28* (`crawler/dedupe.go`; a dropped duplicate was loaded but is not
+    counted).
 - **C-7d Region and language.** Shops redirect by IP and `Accept-Language`. The scanner sends
   `Accept-Language: de-DE,de;q=0.9,en;q=0.5` by default (later: language chosen in the form). When the start page lands on
   another locale or language than the start URL implies (redirect to `/en-eu/`, `<html lang>` not matching the URL's

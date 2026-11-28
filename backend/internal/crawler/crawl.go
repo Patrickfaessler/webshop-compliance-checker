@@ -136,6 +136,9 @@ func (c *Crawler) Crawl(ctx context.Context, startURL string, opt Options, robot
 	}
 	var hi, lo []item
 	seen := map[string]bool{pageKey(startURL): true}
+	crawled := map[string]bool{} // keys of pages already in the result, incl. their canonical URL (C-7c)
+	var locales map[string]bool  // locale prefixes of other languages, from the start page's hreflang (C-7c)
+	startKey := ""               // key of the start page after redirects
 	hi = append(hi, item{startURL, 0})
 
 	res := Result{Files: files}
@@ -151,6 +154,9 @@ func (c *Crawler) Crawl(ctx context.Context, startURL string, opt Options, robot
 			it, hi = hi[0], hi[1:]
 		} else {
 			it, lo = lo[0], lo[1:]
+		}
+		if crawled[pageKey(it.url)] {
+			continue // already crawled under its canonical URL (C-7c)
 		}
 		if pu, err := url.Parse(it.url); err == nil && robots != nil && !robots.Allowed(pu.RequestURI()) {
 			if !startDone {
@@ -196,6 +202,28 @@ func (c *Crawler) Crawl(ctx context.Context, startURL string, opt Options, robot
 		if fu, err := url.Parse(r.FinalURL); err != nil || !same(fu.Hostname()) || r.Status >= 400 {
 			continue // redirected off-site or error page
 		}
+		canonical, alternates := headLinks(r.FinalURL, r.Page.HTML)
+		if len(res.Pages) == 0 {
+			locales = otherLocales(r.FinalURL, alternates, same)
+			startKey = pageKey(r.FinalURL)
+		}
+		keys := []string{pageKey(r.FinalURL)}
+		// a canonical pointing to the start page from another page is a common misconfiguration: ignored, or the
+		// whole crawl would collapse into one page
+		if cu, err := url.Parse(canonical); err == nil && canonical != "" && same(cu.Hostname()) &&
+			(len(res.Pages) == 0 || pageKey(canonical) != startKey) {
+			keys = append(keys, pageKey(canonical))
+		}
+		dup := false
+		for _, k := range keys {
+			dup = dup || crawled[k]
+		}
+		if dup {
+			continue // the same page under another URL (C-7c): not counted, no findings
+		}
+		for _, k := range keys {
+			crawled[k], seen[k] = true, true
+		}
 		r.Page.RequestedURL = it.url
 		res.Pages = append(res.Pages, r.Page)
 
@@ -207,7 +235,7 @@ func (c *Crawler) Crawl(ctx context.Context, startURL string, opt Options, robot
 					continue
 				}
 				nu, err := url.Parse(n)
-				if err != nil || !same(nu.Hostname()) {
+				if err != nil || !same(nu.Hostname()) || locales[firstSegment(nu)] {
 					continue
 				}
 				seen[pageKey(n)] = true

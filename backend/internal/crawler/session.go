@@ -354,6 +354,9 @@ func normalizeLink(base, href string) (string, bool) {
 		return "", false
 	}
 	u.Fragment = ""
+	if !cleanQuery(u) { // C-7c
+		return "", false
+	}
 	switch ext := strings.ToLower(pathExt(u.Path)); ext {
 	case ".pdf", ".zip", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".mp4", ".mp3", ".css", ".js", ".xml", ".ico", ".woff", ".woff2":
 		return "", false
