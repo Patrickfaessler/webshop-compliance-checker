@@ -87,7 +87,9 @@ func VisibleText(n *html.Node) string {
 // Limitation: stylesheet rules are not evaluated.
 //
 // Content of a <template> is never part of the document and always counts as hidden (W1).
-func Hidden(n *html.Node) bool {
+func Hidden(n *html.Node) bool { return hidden(n, false) }
+
+func hidden(n *html.Node, ignoreAria bool) bool {
 	for p := n; p != nil; p = p.Parent {
 		if p.Type != html.ElementNode {
 			continue
@@ -98,7 +100,7 @@ func Hidden(n *html.Node) bool {
 		if _, ok := Attr(p, "hidden"); ok {
 			return true
 		}
-		if v, _ := Attr(p, "aria-hidden"); strings.EqualFold(strings.TrimSpace(v), "true") {
+		if v, _ := Attr(p, "aria-hidden"); !ignoreAria && strings.EqualFold(strings.TrimSpace(v), "true") {
 			return true
 		}
 		if st, ok := Attr(p, "style"); ok {
@@ -118,8 +120,14 @@ const HiddenMark = "data-wcc-hidden"
 // ancestor), or, also without a browser, inside a closed <dialog> or the fallback content of <video>, <audio> or
 // <object>. Headings and images are judged only when rendered (A2, A4); form fields keep being judged when merely
 // hidden, because they can be opened (A3).
-func NotRendered(n *html.Node) bool {
-	if Hidden(n) {
+func NotRendered(n *html.Node) bool { return notRendered(n, false) }
+
+// ShownButAriaHidden reports whether n is rendered on screen but hidden from assistive technology by aria-hidden
+// (on n or an ancestor): sighted users see it, screen reader users do not (fieldtest-1 W5, A4 h1-aria-hidden).
+func ShownButAriaHidden(n *html.Node) bool { return NotRendered(n) && !notRendered(n, true) }
+
+func notRendered(n *html.Node, ignoreAria bool) bool {
+	if hidden(n, ignoreAria) {
 		return true
 	}
 	for p := n; p != nil; p = p.Parent {

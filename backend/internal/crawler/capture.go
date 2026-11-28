@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/fetch"
+	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 	"golang.org/x/net/html"
@@ -128,7 +129,9 @@ func (s *Session) CaptureHTML(ctx context.Context, htmlSrc string, targets []Tar
 func (s *Session) capture(ctx context.Context, timeout time.Duration, target string, targets []Target) (Capture, error) {
 	tctx, tcancel := chromedp.NewContext(s.bctx)
 	defer tcancel()
+	netw := newInflight()
 	if err := chromedp.Listen(tctx, func(ev any) {
+		netw.observe(ev)
 		if e, ok := ev.(*fetch.EventRequestPaused); ok {
 			go s.decide(tctx, e)
 		}
@@ -141,14 +144,20 @@ func (s *Session) capture(ctx context.Context, timeout time.Duration, target str
 	stop := context.AfterFunc(ctx, rcancel)
 	defer stop()
 
+	if _, err := chromedp.Call(rctx, network.Enable, network.EnableParams{}); err != nil {
+		return Capture{}, fmt.Errorf("crawler: enabling network events: %w", err)
+	}
 	if _, err := chromedp.Call(rctx, fetch.Enable, fetch.EnableParams{}); err != nil {
 		return Capture{}, fmt.Errorf("crawler: enabling request interception: %w", err)
 	}
 	if err := chromedp.Do(rctx,
 		chromedp.EmulateViewport(CaptureViewportWidth, CaptureViewportHeight),
 		chromedp.Navigate(target),
-		chromedp.Sleep(700*time.Millisecond),
 	); err != nil {
+		return Capture{}, fmt.Errorf("crawler: loading %s for capture: %w", shortURL(target), err)
+	}
+	// same settle rule as the crawl, so the capture sees what the rules saw (C-1a, RP-3)
+	if err := waitSettled(rctx, netw); err != nil {
 		return Capture{}, fmt.Errorf("crawler: loading %s for capture: %w", shortURL(target), err)
 	}
 

@@ -66,6 +66,23 @@ func SetAttr(snippet, name, value string) string {
 	return snippet[:st] + tag + snippet[end:]
 }
 
+// RemoveAttr removes the attribute name (with or without value) from the first tag. "" if the snippet has no
+// readable tag; the snippet unchanged if the tag lacks the attribute.
+func RemoveAttr(snippet, name string) string {
+	st, end := openTag(snippet)
+	if st < 0 {
+		return ""
+	}
+	tag := snippet[st:end]
+	if loc := attrRe(name).FindStringIndex(tag); loc != nil {
+		tag = tag[:loc[0]] + tag[loc[1]:]
+	} else if re := regexp.MustCompile(`(?is)\s` + regexp.QuoteMeta(name) + `(\s|/?>)`); re.MatchString(tag) {
+		loc := re.FindStringSubmatchIndex(tag)
+		tag = tag[:loc[0]] + tag[loc[2]:]
+	}
+	return snippet[:st] + tag + snippet[end:]
+}
+
 // AddStyle appends "prop: value" to the style attribute of the first tag.
 func AddStyle(snippet, prop, value string) string {
 	st, end := openTag(snippet)

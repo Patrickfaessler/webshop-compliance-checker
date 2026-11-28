@@ -58,6 +58,7 @@ func TestHiddenAndNotRendered(t *testing.T) {
 <video><source id="src" src="a.mp4"><img id="fallback" src="a.jpg"></video>
 <h2 id="marked" data-wcc-hidden="1"></h2><div data-wcc-hidden="1"><h4 id="inmarked">x</h4></div>
 <div style="display:none"><input id="inline"></div>
+<h1 id="ah" aria-hidden="true">A</h1><div aria-hidden="true"><h2 id="inah">B</h2></div><h1 id="ahnone" aria-hidden="true" style="display:none">C</h1>
 </body></html>`)
 	byID := map[string]*html.Node{}
 	Walk(doc, func(n *html.Node) bool {
@@ -76,6 +77,11 @@ func TestHiddenAndNotRendered(t *testing.T) {
 		}
 		if got := [2]bool{Hidden(n), NotRendered(n)}; got != want {
 			t.Errorf("%s: Hidden, NotRendered = %v, want %v", id, got, want)
+		}
+	}
+	for id, want := range map[string]bool{"vis": false, "ah": true, "inah": true, "ahnone": false, "tpl": false} {
+		if n := byID[id]; n != nil && ShownButAriaHidden(n) != want {
+			t.Errorf("%s: ShownButAriaHidden = %v, want %v", id, !want, want)
 		}
 	}
 	if got := OpeningTag(byID["marked"]); got != `<h2 id="marked">` {
