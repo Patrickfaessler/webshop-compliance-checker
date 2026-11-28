@@ -21,16 +21,18 @@ func main() {
 	if len(os.Args) > 1 {
 		out = os.Args[1]
 	}
-	if err := os.RemoveAll(out); err != nil {
-		log.Fatal(err)
-	}
 	all := shops()
 	for _, s := range all {
-		if err := writeShop(filepath.Join(out, s.Slug), s); err != nil {
+		// only this generator's shops are replaced; other folders (the React shop, built by testshops/react) stay
+		dir := filepath.Join(out, s.Slug)
+		if err := os.RemoveAll(dir); err != nil {
+			log.Fatal(err)
+		}
+		if err := writeShop(dir, s); err != nil {
 			log.Fatal(err)
 		}
 	}
-	must(os.WriteFile(filepath.Join(out, "index.html"), []byte(overview(all)), 0o644))
+	must(os.WriteFile(filepath.Join(out, "index.html"), []byte(overview(append(all, builtElsewhere(out, all)...))), 0o644))
 	must(os.WriteFile(filepath.Join(out, ".nojekyll"), nil, 0o644)) // serve files as they are
 	log.Printf("wrote %d shops to %s", len(all), out)
 }
@@ -578,7 +580,7 @@ func overview(all []Shop) string {
 </head>
 <body>
 <h1>Testshops für den Webshop-Check</h1>
-<p>Drei <strong>fiktive</strong> Webshops mit absichtlich eingebauten Fehlern, zum Testen des Webshop-Checks (Software-Praktikum WS 2026/27, Gruppe 9). Es gibt keine echten Produkte, nichts kann bestellt werden, alle Firmendaten sind erfunden.</p>
+<p><strong>Fiktive</strong> Webshops mit absichtlich eingebauten Fehlern, zum Testen des Webshop-Checks (Software-Praktikum WS 2026/27, Gruppe 9). Es gibt keine echten Produkte, nichts kann bestellt werden, alle Firmendaten sind erfunden.</p>
 <p>Zum Testen die Adresse eines Shops kopieren und im Webshop-Check prüfen lassen. Die erwarteten Ergebnisse stehen in der Tabelle und in der Datei <code>expected.json</code> jedes Shops.</p>
 <table>
   <thead><tr><th scope="col">Shop</th><th scope="col">Art</th><th scope="col">Erwartet (A1–A6, R1, R2, R5)</th><th scope="col">Erwarteter Score</th></tr></thead>
@@ -605,6 +607,35 @@ func overview(all []Shop) string {
 	return b.String()
 }
 
+// builtElsewhere reads the expected.json of shop folders in out that this generator does not write
+// (testshops/react), so the overview lists them too.
+func builtElsewhere(out string, own []Shop) []Shop {
+	mine := map[string]bool{}
+	for _, s := range own {
+		mine[s.Slug] = true
+	}
+	paths, _ := filepath.Glob(filepath.Join(out, "*", "expected.json"))
+	sort.Strings(paths)
+	var extra []Shop
+	for _, p := range paths {
+		slug := filepath.Base(filepath.Dir(p))
+		if mine[slug] {
+			continue
+		}
+		raw, err := os.ReadFile(p)
+		must(err)
+		var x struct {
+			Shop          string            `json:"shop"`
+			Kind          string            `json:"kind"`
+			Expected      map[string]string `json:"expected"`
+			ExpectedScore int               `json:"expectedScore"`
+		}
+		must(json.Unmarshal(raw, &x))
+		extra = append(extra, Shop{Slug: slug, Name: x.Shop, Kind: x.Kind, Expected: x.Expected, ExpectedScore: x.ExpectedScore})
+	}
+	return extra
+}
+
 func kindDe(k string) string {
 	switch k {
 	case "exemplary":
@@ -613,6 +644,8 @@ func kindDe(k string) string {
 		return "viele Fehler auf vielen Seiten"
 	case "mixed":
 		return "gemischt, einzelne versteckte Fehler"
+	case "react-spa":
+		return "React-App (Single-Page), Inhalte erst im Browser gerendert, Fehler und Crawler-Fallen"
 	}
 	return k
 }
