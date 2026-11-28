@@ -67,8 +67,8 @@ type keyboardPrep struct {
 	NotFocusable []rules.KeyboardNode `json:"notFocusable"` // div/span with inline onclick
 }
 
-// probeKeyboard walks the page with real Tab key events (A5 Logic 1–4). Only Tab is pressed.
-func (s *Session) probeKeyboard(ctx context.Context, maxPresses int) (*rules.KeyboardReport, error) {
+// probeKeyboardIn walks the page with real Tab key events (A5 Logic 1–4). Only Tab is pressed.
+func probeKeyboardIn(ctx context.Context, maxPresses int) (*rules.KeyboardReport, error) {
 	rep := &rules.KeyboardReport{MaxPresses: maxPresses}
 	prep, err := chromedp.Run(ctx, chromedp.Evaluate[keyboardPrep](keyboardPrepareScript))
 	if err != nil {

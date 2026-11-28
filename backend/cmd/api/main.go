@@ -113,9 +113,12 @@ func main() {
 			ExecPath: path, NoSandbox: os.Getenv("CHROME_NO_SANDBOX") == "1",
 			Validate: func(ctx context.Context, raw string) error { _, _, err := policy.Validate(ctx, raw, nil); return err },
 		}
+		opt := crawler.DefaultOptions()
+		opt.Parallel = crawler.ParallelTabs(os.Getenv("CRAWL_PARALLEL")) // C-7b
+		log.Printf("crawl: %d tabs in parallel", opt.Parallel)
 		source = worker.CrawlSource{
 			Crawler: cr,
-			Options: crawler.DefaultOptions(),
+			Options: opt,
 			Robots:  fetcher,
 		}
 		annotator = worker.CrawlAnnotator{Crawler: cr}
