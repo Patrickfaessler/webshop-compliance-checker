@@ -24,6 +24,7 @@ import (
 	"compliancechecker/internal/rules/a4"
 	"compliancechecker/internal/rules/a5"
 	"compliancechecker/internal/rules/a6"
+	"compliancechecker/internal/rules/a7"
 	"compliancechecker/internal/rules/r1"
 	"compliancechecker/internal/rules/r2"
 	"compliancechecker/internal/rules/r5"
@@ -46,7 +47,7 @@ type expected struct {
 
 // allRules lists the rules the corpus can run. Add each new rule here.
 func allRules() map[string]rules.Rule {
-	list := []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), r1.New(), r2.New(), r5.New()}
+	list := []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), a7.New(), r1.New(), r2.New(), r5.New()}
 	m := make(map[string]rules.Rule, len(list))
 	for _, r := range list {
 		m[r.Meta().ID] = r
@@ -55,7 +56,7 @@ func allRules() map[string]rules.Rule {
 }
 
 // needsBrowser lists rules that cannot be judged without a browser (axe-core run or keyboard probe, A5).
-var needsBrowser = map[string]bool{"A1": true, "A2": true, "A3": true, "A5": true}
+var needsBrowser = map[string]bool{"A1": true, "A2": true, "A3": true, "A5": true, "A7": true}
 
 type stats struct{ planted, found, clean, falseAlarms int }
 

@@ -7,8 +7,9 @@ Spec: `specs/09-testing.md` (T-3).
 | --- | --- | --- | --- | --- |
 | Teehaus Bergkristall | `site/teehaus/` | exemplary | all passed | 100 % |
 | Radwerk Alpin | `site/radwerk/` | many defects | all failed | 0 % |
-| Seifenmanufaktur Lavendel | `site/seifen/` | mixed | A1, A2, A4 failed; A3, A6 passed | 40 % |
+| Seifenmanufaktur Lavendel | `site/seifen/` | mixed | A1, A2, A4 failed; A3, A6 passed | 73 % (all scored rules) |
 
+Since 2026-11-30 Radwerk also has the planted A7 defect (social icons without a name); Teehaus and Seifen label theirs.
 Each shop's `expected.json` lists the expected state per implemented rule, the expected score, all pages, and every
 planted defect (page, rule, what). Legal defects for R1–R7 are planted and listed already; the scanner does not check them yet.
 

@@ -43,7 +43,7 @@ func kindOf(ruleID, sub string) changeKind {
 		return kindCSS
 	case "A2":
 		return kindAlt
-	case "A3", "A4":
+	case "A3", "A4", "A7":
 		return kindMarkup
 	case "A5":
 		if sub == "no-focus-style" {

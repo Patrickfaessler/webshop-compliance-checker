@@ -62,7 +62,7 @@ printed from the same HTML (ADR-7). It builds on the JSON report (`internal/repo
   (`#m-<n>`); the target is highlighted with CSS `:target`.
 - **RP-9 Accessible report (N7).** Real headings in order, contrast ≥ 4.5:1, every frame has a text label
   ("Fundstelle 3: …"), visible keyboard focus, screenshots have alt text naming the page and the number of marks.
-  The report must pass our own rules A1–A6 (self-scan test).
+  The report must pass our own rules A1–A7 (self-scan test).
 
 ## PDF (RP-10 … RP-11)
 

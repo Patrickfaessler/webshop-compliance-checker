@@ -7,13 +7,10 @@
 
 ## Logic
 1. axe-core `image-alt`, `input-image-alt`, `area-alt`, `svg-img-alt`.
-2. `alt=""` is valid only for decorative images (`role="presentation"`/`aria-hidden`) or when the image is inside a link/button that already has text.
-   Implemented as own DOM check (axe `image-alt` accepts `alt=""`, fieldtest-1 W3), sub-rule `empty-alt-only-content`:
-   a rendered link (`a[href]`, `role=link`) or button (`button`, `role=button`) that contains an image with empty
-   alt and has no accessible name (simplified: `aria-labelledby`, `aria-label`, rendered text, non-empty `alt` of
-   another image, `svg <title>`, `aria-label` of a descendant, `title`). The finding is the first such image. A control
-   that also holds an image without any `alt` is left to axe (`image-alt`); controls without images (icon fonts,
-   inline svg without title) are a link-name problem outside A2 (open question).
+2. `alt=""` is valid only for decorative images (`role="presentation"`/`aria-hidden`) or when the image is inside a
+   link/button that already has text. A link or button whose only content is an image with empty alt is judged by
+   **A7** (sub-rule `empty-alt-only-content`, W7 D7, moved there 2026-11-30): it is a control without a name. A2
+   judges images only.
 3. Alt that equals the file name (e.g. `IMG_1234.jpg`) → violation (algorithmic filename pattern).
 4. Images the browser does not render are not judged: fallback content of `<video>`/`<audio>`/`<object>`, inside
    `<template>`, a closed `<dialog>` or a `display:none` region (C-8, fieldtest-1 W1).
@@ -32,7 +29,6 @@ Text for all sub-rules: `Beschreibe das Bild in wenigen Worten, z. B. mit dem Pr
 - Product image: code `alt="{{productName}}"` (deterministic, trimmed, ≤ 80 characters). The name is a heading or `[itemprop=name]` in the image's card: the closest of at most 4 ancestors, stopping at an ancestor with more than one image (no longer one card) and at body/main/header/footer/nav; a heading that comes before the image only counts inside the image's direct parent. The image is located by its `src`; when several images share that `src` (lazy-load placeholders), no name is used.
 - `svg-img-alt`: text `Gib der Grafik einen kurzen Namen.`, code `aria-label="Beschreibung der Grafik"`, note `Beschreibung bitte anpassen.`
 - Otherwise (incl. `filename-alt`): code `alt="Beschreibung des Bildes"`, note `Beschreibung bitte anpassen.`
-- `empty-alt-only-content`: text `Das Bild ist der einzige Inhalt des Links. Beschreibe im Alternativtext, wohin der Link führt.` (button: `… der Schaltfläche. Beschreibe im Alternativtext, was sie tut.`), code `alt="{{alt}}"` with the product name if found, else `Ziel des Links` / `Funktion der Schaltfläche`, note `Beschreibung bitte anpassen.`
 - Decorative images are mentioned in the note when no product name is found: `Beschreibung bitte anpassen. Rein dekorative Bilder bekommen alt="".`
 - AI suggestion only on user request (later, D-3).
 
@@ -40,5 +36,5 @@ Text for all sub-rules: `Beschreibe das Bild in wenigen Worten, z. B. mit dem Pr
 - A2-1: `<img src=a.jpg>` fails; `alt="Rotes T-Shirt"` passes.
 - A2-2: decorative `alt=""` with `role=presentation` passes.
 - A2-3: `alt="IMG_0012.jpg"` fails.
-- A2-4: `<a href="/x"><img alt=""></a>` and `<button><img alt=""></button>` fail; `<a href="/x"><img alt=""> Text</a>` and the same link with `aria-label` pass (corpus `a2-empty-alt-only-*`, `a2-empty-alt-with-text`).
+- A2-4 (moved to A7-5, W7 D7): `<a href="/x"><img alt=""></a>` is no A2 finding any more; A7 reports it.
 - A2-F: every finding carries a fix (origin `template`, non-empty German text); page values in the code are HTML-escaped.

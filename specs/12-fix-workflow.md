@@ -79,7 +79,7 @@ before copying it.
 
 ## Acceptance
 
-- `FX-1` For each rule A1–A6, R6: a test shop finding shows a non-empty before/after; A1 and A3 previews on Radwerk change visibly.
+- `FX-1` For each rule A1–A7, R6: a test shop finding shows a non-empty before/after; A1 and A3 previews on Radwerk change visibly.
 - `FX-2` Go/Dart fill parity test green; changing A1 `suggestedFg` to a failing colour shows "reicht nicht".
 - `FX-2e` No request to the API while editing parameters (widget test with a counting fake client).
-- Report HTML still passes A1–A6 with the before/after blocks (RP-A2, RP-A3).
+- Report HTML still passes A1–A7 with the before/after blocks (RP-A2, RP-A3).
