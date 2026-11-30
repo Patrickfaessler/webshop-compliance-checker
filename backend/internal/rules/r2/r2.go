@@ -4,6 +4,7 @@ package r2
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -35,14 +36,15 @@ func (Rule) Meta() rules.Meta {
 }
 
 const (
-	notePassed    = "Nur geprüft, ob die Abschnitte vorhanden sind, nicht ob der Inhalt stimmt."
-	noteNotLoaded = "Die Datenschutzerklärung ist verlinkt, konnte aber nicht geladen werden."
-	fixText       = "Ergänze die fehlenden Abschnitte der Datenschutzerklärung."
-	fixTextNoPage = "Lege eine Datenschutzerklärung an und verlinke sie im Footer jeder Seite."
-	fixNote       = "Ein Datenschutz-Generator oder eine Fachperson kann helfen."
-	minChars      = 500 // R2-5
-	minSections   = 5   // of 6
-	minTextHits   = 2
+	notePassed     = "Nur geprüft, ob die Abschnitte vorhanden sind, nicht ob der Inhalt stimmt."
+	noteOneMissing = "Ein Pflichtabschnitt wurde nicht gefunden: %s. Bitte selbst prüfen – er kann anders benannt sein." // R2-10
+	noteNotLoaded  = "Die Datenschutzerklärung ist verlinkt, konnte aber nicht geladen werden."
+	fixText        = "Ergänze die fehlenden Abschnitte der Datenschutzerklärung."
+	fixTextNoPage  = "Lege eine Datenschutzerklärung an und verlinke sie im Footer jeder Seite."
+	fixNote        = "Ein Datenschutz-Generator oder eine Fachperson kann helfen."
+	minChars       = 500 // R2-5
+	minSections    = 5   // of 6; fewer fail, exactly 5 are not assessable (R2-10)
+	minTextHits    = 2
 )
 
 // Check implements rules.Rule.
@@ -87,15 +89,18 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 		}
 		return failed(p.URL, "incomplete-sections", fixText, missing, rules.DecidedDictionary), nil
 	}
-	note := notePassed
-	if len(missing) > 0 { // W6: name the section that is missing, even though 5 of 6 pass
+	if len(missing) > 0 { // R2-10 (W7 D8): 5 of 6 is not green; the marker may be phrased in other words
+		if legal.Embedded(p) {
+			return embedded(), nil
+		}
 		var names []string
 		for _, s := range missing {
 			names = append(names, s.NameDe)
 		}
-		note += " Nicht gefunden: " + strings.Join(names, ", ") + "."
+		return rules.Result{State: rules.NotAssessable, DecidedBy: rules.DecidedDictionary,
+			NoteDe: fmt.Sprintf(noteOneMissing, strings.Join(names, ", "))}, nil
 	}
-	return rules.Result{State: rules.Passed, DecidedBy: rules.DecidedDictionary, NoteDe: note}, nil
+	return rules.Result{State: rules.Passed, DecidedBy: rules.DecidedDictionary, NoteDe: notePassed}, nil
 }
 
 func failed(url, sub, text string, missing []lexicon.Section, by rules.DecidedBy) rules.Result {
