@@ -49,7 +49,7 @@ type pageSignals struct {
 
 var (
 	checkoutWords = []string{"kasse", "checkout"}
-	cartWords     = []string{"warenkorb", "cart", "basket"}
+	cartWords     = []string{"warenkorb", "cart", "basket", "panier", "winkelwagen", "carrello", "koszyk"} // W6: fr/nl/it/pl
 	productWords  = []string{"produkt", "product", "/p/"}
 	categoryWords = []string{"kategorie", "category", "collection", "/c/"}
 )
@@ -111,4 +111,10 @@ func (k *keyboardSampler) decide(pageURL string, sig pageSignals) (PageType, boo
 	}
 	k.taken[t] = true
 	return t, true
+}
+
+// IsCartOrCheckout reports whether a URL path looks like a cart or checkout page (A5-5 words, W6 site note).
+func IsCartOrCheckout(rawURL string) bool {
+	t := classifyPage(rawURL, pageSignals{})
+	return t == PageCart || t == PageCheckout
 }

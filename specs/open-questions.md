@@ -49,3 +49,11 @@ all 50 pages for this reason. Options: (a) keep `not_assessable` + note (current
 pseudo-element's box overlaps the text and, if not, re-run axe with `ignorePseudo` for those nodes; (c) `ignorePseudo`
 everywhere (rejected: buttons drawing their background with `::before` become false alarms). Recommendation: (b),
 measured on the corpus first.
+
+## robots.txt and cart/checkout (2026-11-30, fieldtest-1 W6)
+8 of 15 reviewed shops disallow `/cart`, `/warenkorb`, `/checkout` for all bots. The crawler obeys robots.txt (C-1),
+so the cart and first checkout step — where most form-label and contrast defects of shops sit — are never checked;
+the report now says so. Options: (a) keep obeying (current, polite, legally safest); (b) load only the cart and the
+first checkout step despite `Disallow` when the shop owner starts the scan, read-only, at most 2 pages (the user asks
+for a check of their own shop, robots.txt is aimed at indexing); (c) let the user confirm ownership (e.g. a meta tag)
+and then ignore robots.txt. Recommendation: (c) later, (a) until then.

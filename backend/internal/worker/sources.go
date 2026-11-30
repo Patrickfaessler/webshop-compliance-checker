@@ -24,7 +24,7 @@ func (c CrawlSource) Pages(ctx context.Context, startURL string, kb crawler.Keyb
 	if err != nil && len(res.Pages) == 0 {
 		return Crawled{Incomplete: res.Incomplete}, err
 	}
-	return Crawled{Pages: res.Pages, Incomplete: res.Incomplete, Challenged: len(res.Challenged), Host: res.Host, Files: res.Files}, nil
+	return Crawled{Pages: res.Pages, Incomplete: res.Incomplete, Challenged: len(res.Challenged), Host: res.Host, Files: res.Files, Skipped: res.Skipped}, nil
 }
 
 // FetchSource loads only the start page over plain HTTP. No browser, so no axe-core results:

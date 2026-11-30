@@ -155,3 +155,19 @@ func TestR2Embedded(t *testing.T) {
 		t.Errorf("got %+v", res)
 	}
 }
+
+// Spec: R2 Logic 4 (fieldtest-1 W6) — "Löschung" in the list of rights is no storage period; a period phrase in the
+// text is. A pass with one section missing names it in the note.
+func TestR2RetentionMarker(t *testing.T) {
+	noRetention := `<h1>Datenschutzerklärung</h1>` + filler + sectionsDe[0] + sectionsDe[1] + sectionsDe[2] + sectionsDe[4] + sectionsDe[5] +
+		`<p>Ihre Daten werden bei uns sicher gespeichert. Auf Wunsch erfolgt die Löschung.</p>`
+	res := check(t, shop("de", noRetention))
+	if res.State != rules.Passed || !strings.HasSuffix(res.NoteDe, " Nicht gefunden: Speicherdauer.") {
+		t.Errorf("rights-only Löschung: %s %q", res.State, res.NoteDe)
+	}
+	inText := strings.Replace(noRetention, `<p>Ihre Daten werden bei uns sicher gespeichert. Auf Wunsch erfolgt die Löschung.</p>`,
+		`<p>Bestelldaten werden gelöscht, sobald die Aufbewahrungsfrist von sieben Jahren abgelaufen ist.</p>`, 1)
+	if res := check(t, shop("de", inText)); res.State != rules.Passed || strings.Contains(res.NoteDe, "Nicht gefunden") {
+		t.Errorf("period phrase in text: %s %q", res.State, res.NoteDe)
+	}
+}

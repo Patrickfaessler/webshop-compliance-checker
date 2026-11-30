@@ -33,6 +33,7 @@ type Crawled struct {
 	Challenged int    // pages skipped because they returned a bot-protection page (C-6a)
 	Host       string // host scanned after a same-site redirect of the start page (C-6e); "" = start host
 	Files      rules.SiteFiles
+	Skipped    []string // URLs not loaded because robots.txt disallows them (C-1)
 }
 
 // Job identifies a scan to run and the rate-limit key to release afterwards.
@@ -242,6 +243,10 @@ func siteNotes(got Crawled, site rules.Site) []string {
 	}
 	if empty > 0 {
 		notes = append(notes, fmt.Sprintf("%d %s waren nach dem Laden fast leer; dort fehlen möglicherweise Befunde.", empty, pagesDe(empty)))
+	}
+	// W6: shops often forbid cart and checkout in robots.txt; then forms there (address, payment) went unchecked
+	if slices.ContainsFunc(got.Skipped, crawler.IsCartOrCheckout) {
+		notes = append(notes, "Warenkorb und Kasse wurden nicht geprüft: Die robots.txt des Shops verbietet Bots den Zugriff. Formulare dort (z. B. Adresse, Zahlung) bitte selbst prüfen.")
 	}
 	if got.Challenged > 0 {
 		notes = append(notes, fmt.Sprintf("%d %s zeigten eine Bot-Schutz-Seite und wurden nicht geprüft.", got.Challenged, pagesDe(got.Challenged)))
