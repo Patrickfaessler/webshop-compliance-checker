@@ -105,6 +105,10 @@ document.getElementById('s2').removeAttribute('aria-hidden'); document.getElemen
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			k := probeHTML(t, s, kbPage(tt.body), KeyboardOptions{}).Keyboard
+			// Logic 6: the consent rows hold the focus in a dialog open on load; no other row does
+			if wantModal := strings.HasSuffix(tt.name, "-modal"); k.ModalOnly != wantModal {
+				t.Errorf("ModalOnly = %v, want %v", k.ModalOnly, wantModal)
+			}
 			if got := sels(k.NoFocusStyle); !slices.Equal(got, tt.noFocusStyle) && !(len(got) == 0 && len(tt.noFocusStyle) == 0) {
 				t.Errorf("NoFocusStyle = %v, want %v", got, tt.noFocusStyle)
 			}

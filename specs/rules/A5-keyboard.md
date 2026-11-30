@@ -67,6 +67,11 @@ submitted, `05-crawler.md`).
 
 - any finding on a probed page → `failed`;
 - no page probed (no browser, or the probe failed everywhere) → `not_assessable`;
+- every probed page was judged only inside a dialog open on load (Logic 6), no finding → `not_assessable` with the
+  note `Ein Dialog (meist der Cookie-Banner) hielt beim Laden den Tastaturfokus auf {k} von {n} geprüften Seiten. Dort
+  wurde nur dieser Dialog geprüft, nicht die Seite dahinter – bitte nach dem Schließen des Banners selbst prüfen.`
+  (A5-11, fieldtest-1 replay: a shop with 13 real focus defects behind a consent banner showed `passed`); on some
+  pages only → the state below plus that note;
 - every probed page's loop completed → `passed`;
 - otherwise (limit reached on a page, no finding) → `passed` with the note
   `Erreichbarkeit nur für die ersten {N} Bedienelemente geprüft (Limit erreicht auf {k} von {n} geprüften Seiten).`
@@ -96,3 +101,4 @@ Nicht jeder kann eine Maus benutzen. Alle Bedienelemente müssen mit der Tab-Tas
   (30 s) runs out during the Tab loop, the presses so far count like a reached limit (A5-7, the note names the
   presses actually made).
 - A5-F: every finding carries a fix (origin `template`, non-empty German text); the selector goes into the CSS code unchanged (CSS, not HTML).
+- A5-11: a page whose consent dialog (`aria-modal`, also in a shadow root) holds the focus on load and has no defect → `not_assessable` with the dialog note, never `passed` (corpus `a5-shadow-consent-modal`).

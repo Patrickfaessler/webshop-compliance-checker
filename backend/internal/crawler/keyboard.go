@@ -72,6 +72,7 @@ type keyboardPrep struct {
 	Candidates   int                  `json:"candidates"`
 	Pointers     int                  `json:"pointers"`     // entries in __a5.ptr to check for listeners
 	NotFocusable []rules.KeyboardNode `json:"notFocusable"` // div/span with inline onclick
+	Modal        bool                 `json:"modal"`        // a modal dialog open on load holds the focus (Logic 6)
 }
 
 // probeKeyboardIn walks the page with real Tab key events (A5 Logic 1–4). Only Tab is pressed.
@@ -82,6 +83,7 @@ func probeKeyboardIn(ctx context.Context, maxPresses int) (*rules.KeyboardReport
 		return nil, fmt.Errorf("crawler: preparing keyboard probe: %w", err)
 	}
 	rep.NotFocusable = capNodes(prep.NotFocusable)
+	rep.ModalOnly = prep.Modal
 
 	// not-focusable: click listeners on pointer elements (DOMDebugger.getEventListeners)
 	for i := 0; i < prep.Pointers && len(rep.NotFocusable) < maxKeyboardFindings; i++ {
@@ -329,7 +331,7 @@ const keyboardPrepareScript = `(() => {
       return cands.filter(el => !reachedNow(el) && el.isConnected && focusable(el) && !reached(el)).map(node);
     },
   };
-  return {candidates: cands.length, pointers: ptr.length, notFocusable: nf};
+  return {candidates: cands.length, pointers: ptr.length, notFocusable: nf, modal: !!modal};
 })()`
 
 // readSignals reads the page-type signals; errors give empty signals (the page is then "other").

@@ -107,6 +107,7 @@ type KeyboardReport struct {
 	MaxPresses                                     int
 	Presses                                        int
 	Completed                                      bool          // focus left the document after the last element before the limit
+	ModalOnly                                      bool          // only a modal dialog open on load was probed, not the page behind it (A5 Logic 6)
 	Duration                                       time.Duration // probe time on this page (C-5 "measure first"); not shown
 	Unreachable, NoFocusStyle, Traps, NotFocusable []KeyboardNode
 }
