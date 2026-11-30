@@ -253,48 +253,18 @@ func (s *Session) load(ctx context.Context, timeout time.Duration, target, displ
 		return nil, fmt.Errorf("crawler: navigating to %s: %w", shortURL(target), err)
 	}
 	lap(&tm.Load)
-	// let scripts settle: open requests, DOM changes and loading indicators (C-1a)
-	if err := waitSettled(rctx, netw); err != nil {
-		return nil, err
+	// C-1b: a script may replace the document while it settles or is read; then read the new one, at most twice
+	var rd pageRead
+	for attempt := 0; ; attempt++ {
+		rd, err = readPage(rctx, netw, &tm, lap)
+		if err == nil || !replaced(err) || attempt == maxReplaced {
+			break
+		}
 	}
-	// W4: let finite animations end (a fading-in cookie banner measured half transparent gave false contrast
-	// findings); infinite ones (spinners) are ignored; at most animationWait; a failure only loses the wait
-	_, _ = chromedp.Run(rctx, chromedp.Evaluate[bool](animationWaitScript, chromedp.EvalAwaitPromise))
-	lap(&tm.Settle)
-
-	finalURL, err := chromedp.Run(rctx, chromedp.Location())
-	if err != nil {
-		return nil, fmt.Errorf("crawler: reading location: %w", err)
-	}
-	// W1: mark elements the browser does not render, before the DOM is read and axe runs; a failure only loses the marks
-	_, _ = chromedp.Run(rctx, chromedp.Evaluate[int](markHiddenScript))
-	docHTML, err := chromedp.Run(rctx, chromedp.Evaluate[string](`"<!DOCTYPE html>" + document.documentElement.outerHTML`))
-	if err != nil {
-		return nil, fmt.Errorf("crawler: reading DOM: %w", err)
-	}
-	// C-6b/C-6c: text length and cookie overlay, read before axe touches the page; a failure only loses the hints
-	sig, err := chromedp.Run(rctx, chromedp.Evaluate[contentSignals](contentSignalsScript))
-	if err != nil {
-		sig = contentSignals{TextLen: MinTextLen}
-	}
-	links, err := chromedp.Run(rctx, chromedp.Evaluate[[]string](`Array.from(document.querySelectorAll('a[href]')).map(a => a.href)`))
-	if err != nil {
-		return nil, fmt.Errorf("crawler: reading links: %w", err)
-	}
-	lap(&tm.DOM)
-	if _, err := chromedp.Run(rctx, chromedp.Evaluate[chromedp.Void](axeSource)); err != nil {
-		return nil, fmt.Errorf("crawler: injecting axe-core: %w", err)
-	}
-	axeOut, err := chromedp.Run(rctx, chromedp.Evaluate[string](axeRunScript(), chromedp.EvalAwaitPromise))
-	if err != nil {
-		return nil, fmt.Errorf("crawler: running axe-core: %w", err)
-	}
-
-	report, err := parseAxe(axeOut)
 	if err != nil {
 		return nil, err
 	}
-	lap(&tm.Axe)
+	finalURL, docHTML, sig, links, report := rd.finalURL, rd.html, rd.sig, rd.links, rd.report
 	pageURL := finalURL
 	if displayURL != "" {
 		pageURL = displayURL
@@ -316,6 +286,81 @@ func (s *Session) load(ctx context.Context, timeout time.Duration, target, displ
 		tctx:  tctx,
 		close: tcancel,
 	}, nil
+}
+
+// maxReplaced is how often a page may replace its document by script before it is given up (C-1b).
+const maxReplaced = 2
+
+// pageRead is what readPage reads from a settled document.
+type pageRead struct {
+	finalURL, html string
+	sig            contentSignals
+	links          []string
+	report         *rules.AxeReport
+}
+
+// readPage waits until the current document settled and reads DOM, links and the axe result (C-1a). An error for
+// which replaced reports true means a script replaced the document meanwhile (C-1b).
+func readPage(rctx context.Context, netw *inflight, tm *rules.PageTiming, lap func(*time.Duration)) (pageRead, error) {
+	// let scripts settle: open requests, DOM changes and loading indicators (C-1a)
+	if err := waitSettled(rctx, netw); err != nil {
+		return pageRead{}, err
+	}
+	// W4: let finite animations end (a fading-in cookie banner measured half transparent gave false contrast
+	// findings); infinite ones (spinners) are ignored; at most animationWait; a failure only loses the wait
+	_, _ = chromedp.Run(rctx, chromedp.Evaluate[bool](animationWaitScript, chromedp.EvalAwaitPromise))
+	lap(&tm.Settle)
+
+	finalURL, err := chromedp.Run(rctx, chromedp.Location())
+	if err != nil {
+		return pageRead{}, fmt.Errorf("crawler: reading location: %w", err)
+	}
+	// W1: mark elements the browser does not render, before the DOM is read and axe runs; a failure only loses the marks
+	_, _ = chromedp.Run(rctx, chromedp.Evaluate[int](markHiddenScript))
+	docHTML, err := chromedp.Run(rctx, chromedp.Evaluate[string](`"<!DOCTYPE html>" + document.documentElement.outerHTML`))
+	if err != nil {
+		return pageRead{}, fmt.Errorf("crawler: reading DOM: %w", err)
+	}
+	// C-6b/C-6c: text length and cookie overlay, read before axe touches the page; a failure only loses the hints
+	sig, err := chromedp.Run(rctx, chromedp.Evaluate[contentSignals](contentSignalsScript))
+	if err != nil {
+		sig = contentSignals{TextLen: MinTextLen}
+	}
+	links, err := chromedp.Run(rctx, chromedp.Evaluate[[]string](`Array.from(document.querySelectorAll('a[href]')).map(a => a.href)`))
+	if err != nil {
+		return pageRead{}, fmt.Errorf("crawler: reading links: %w", err)
+	}
+	lap(&tm.DOM)
+	if _, err := chromedp.Run(rctx, chromedp.Evaluate[chromedp.Void](axeSource)); err != nil {
+		return pageRead{}, fmt.Errorf("crawler: injecting axe-core: %w", err)
+	}
+	axeOut, err := chromedp.Run(rctx, chromedp.Evaluate[string](axeRunScript(), chromedp.EvalAwaitPromise))
+	if err != nil {
+		return pageRead{}, fmt.Errorf("crawler: running axe-core: %w", err)
+	}
+
+	report, err := parseAxe(axeOut)
+	if err != nil {
+		return pageRead{}, err
+	}
+	lap(&tm.Axe)
+	return pageRead{finalURL: finalURL, html: docHTML, sig: sig, links: links, report: report}, nil
+}
+
+// replaced reports whether a CDP error means the page's document was replaced (navigation by script) while a
+// command ran (C-1b).
+func replaced(err error) bool {
+	if err == nil {
+		return false
+	}
+	m := err.Error()
+	for _, s := range []string{"Inspected target navigated or closed", "Execution context was destroyed",
+		"Cannot find context with specified id", "Cannot find default execution context"} {
+		if strings.Contains(m, s) {
+			return true
+		}
+	}
+	return false
 }
 
 // decide continues or blocks one browser request after the SSRF check.
