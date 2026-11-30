@@ -1,13 +1,12 @@
 # A7 Link and button names
 
-- **Status:** proposed (W7 D7, 2026-11-30), not reviewed · **legal-checked:** n/a · **Area:** accessibility · **Severity:** warning
+- **Status:** reviewed (W7 D7, decided 2026-11-30), not implemented · **legal-checked:** n/a · **Area:** accessibility · **Severity:** warning
 - **Basis:** WCAG 2.1 SC 2.4.4 (Link Purpose, In Context), 4.1.2 (Name, Role, Value) (EN 301 549 clause 9.2.4.4, 9.4.1.2)
 - **applies_when:** page has a link (`a[href]`, `role=link`) or a button (`button`, `role=button`, `input[type=button|submit|reset]`)
 - **ai_fallback:** no
 
-> Proposal from field test 1: icon-only links (inline SVG or icon font without `aria-label`/`<title>`: social media,
-> partner logos, cart icon) have no name for screen readers, and A2 does not catch them because there is no image
-> with `alt`. Not in effect until the team agrees (then status `reviewed`, weight in `04-scoring.md`).
+Field test 1: icon-only links (inline SVG or icon font without `aria-label`/`<title>`: social media, partner logos,
+cart icon) have no name for screen readers, and A2 does not catch them because there is no image with `alt`.
 
 ## Input
 Rendered pages (C-8 mark), axe-core results.

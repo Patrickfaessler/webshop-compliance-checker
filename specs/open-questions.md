@@ -42,10 +42,8 @@ Availability of domains and trademarks is **not** checked.
 
 Suggestion: **Lupe** or **CartCheck**. Pick one, then replace "working title" in the specs and `README.md`.
 
-## W7: decisions after field test 1 (2026-11-30)
-Nine questions from the field-test review, each with options and a recommendation, wait for a team decision:
-D1 viewport, D2 robots.txt and cart/checkout, D3 legal languages, D4 A1 pseudo-elements, D5 A5 Escape, D6 A5 weak
-focus, D7 icon-only links (new rule A7), D8 R2 threshold, D9 small notes. The proposed spec text sits in a
-"Proposed changes (W7 …)" section at the end of the affected spec (05-crawler, 01-legal-scope, A1, A5, A6, R2) and in
-`rules/A7-control-names.md`. Nothing there is in effect before the decision.
-
+## W7: decisions after field test 1 (decided 2026-11-30)
+All nine questions were decided as recommended: D1 viewport 1280×900 (C-9), D2 obey robots.txt now, owner check later
+(C-10), D3 French next + R1 scope (01-legal-scope), D4 A1 pseudo-element overlap (A1 logic 4, A1-6), D5 Escape before
+trap (A5-10), D6 weak-focus hint (A5-12), D7 new rule A7, D8 R2 5/6 → not_assessable (R2-10), D9 notes (C-6g, A1
+logotypes, A6 helper documents). Decision list: Claude Docs "W7 – Decisions needed after field test 1".

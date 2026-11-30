@@ -1,7 +1,7 @@
 # R1 Provider identification (legal notice)
 
 - **Status:** implemented (2026-11-21, deterministic; AI fallback not built → not_assessable): unit tests, corpus 3 defect + 3 clean (recall 3/3, 0 false alarms), test shops. Code: `backend/internal/rules/r1`, `backend/internal/legal`, `backend/internal/lexicon`. · **legal-checked:** no · **Area:** legal · **Severity:** critical
-- **Basis:** Directive 2000/31/EC Art. 5; Directive 2011/83/EU Art. 6(1)(b)(c)
+- **Basis:** Directive 2000/31/EC Art. 5; Directive 2011/83/EU Art. 6(1)(b)(c). Scope: the EU minimum only (`01-legal-scope.md`, W7 D3)
 - **applies_when:** every shop
 - **ai_fallback:** yes (field extraction when stages 1–3 are below threshold)
 
@@ -27,7 +27,7 @@ Deterministic version (2026-11-21). The AI fallback (D-2) is not built yet: wher
    **Embedded text:** a legal page whose content has an `<iframe>` and where fields are missing → `not_assessable`, note
    `Der Text ist eingebettet (iframe) und konnte nicht gelesen werden – bitte manuell prüfen.`
 2. **Language** of the legal page: stopword detector when sure, else `<html lang>` if de/en, else the language whose
-   lexicon has ≥ 2 hits on the page. Only de and en are supported; otherwise `not_assessable`.
+   lexicon has ≥ 2 hits on the page. Only de and en are supported; otherwise `not_assessable` (French next, `01-legal-scope.md`, W7 D3).
 3. **Text:** fields are searched in the content text (visible text without header, nav, footer, aside, forms). A field
    not found there is searched again in the full text of the same page (R1-10), so an e-mail in the page footer counts.
 4. **Fields**, each found / unsure / missing:
