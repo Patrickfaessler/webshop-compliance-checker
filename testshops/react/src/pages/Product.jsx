@@ -4,6 +4,7 @@ import { asset } from '../base.js'
 import { euro, useProducts } from '../data.js'
 import { useCart } from '../cart.jsx'
 import Loading from '../components/Loading.jsx'
+import { NAMES } from './Category.jsx'
 import Title from '../components/Title.jsx'
 import NotFound from './NotFound.jsx'
 
@@ -25,7 +26,7 @@ export default function Product() {
     <>
       <Title>{p.name}</Title>
       <nav aria-label="Brotkrümel" className="crumbs">
-        <Link to="/">Start</Link> › <Link to={`/kategorie/${p.category}/`}>{p.category === 'bohnen' ? 'Kaffeebohnen' : 'Espresso'}</Link> › {p.name}
+        <Link to="/">Start</Link> › <Link to={`/kategorie/${p.category}/`}>{NAMES[p.category]}</Link> › {p.name}
       </nav>
       <div className="product">
         <div className="gallery">

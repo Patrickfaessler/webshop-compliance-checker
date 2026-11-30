@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import Header from './components/Header.jsx'
 import Footer from './components/Footer.jsx'
 import CookieBanner from './components/CookieBanner.jsx'
+import LoadError from './components/LoadError.jsx'
 import { startTrackingWithoutConsent, trackPageView } from './tracker.js'
 import Home from './pages/Home.jsx'
 import Category from './pages/Category.jsx'
@@ -36,21 +37,23 @@ export default function App() {
       </p>
       <Header />
       <main id="inhalt" tabIndex={-1}>
-        <Suspense fallback={<p className="loading">Wird geladen …</p>}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/kategorie/:cat" element={<Category />} />
-            <Route path="/produkt/:slug" element={<Product />} />
-            <Route path="/warenkorb" element={<Cart />} />
-            <Route path="/kasse" element={<Checkout />} />
-            <Route path="/impressum" element={<Impressum />} />
-            <Route path="/datenschutz" element={<Datenschutz />} />
-            <Route path="/agb" element={<Agb />} />
-            <Route path="/ruecksendung" element={<Ruecksendung />} />
-            <Route path="/ueber-uns" element={<UeberUns />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
+        <LoadError key={pathname}>
+          <Suspense fallback={<p className="loading">Wird geladen …</p>}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/kategorie/:cat" element={<Category />} />
+              <Route path="/produkt/:slug" element={<Product />} />
+              <Route path="/warenkorb" element={<Cart />} />
+              <Route path="/kasse" element={<Checkout />} />
+              <Route path="/impressum" element={<Impressum />} />
+              <Route path="/datenschutz" element={<Datenschutz />} />
+              <Route path="/agb" element={<Agb />} />
+              <Route path="/ruecksendung" element={<Ruecksendung />} />
+              <Route path="/ueber-uns" element={<UeberUns />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </LoadError>
       </main>
       <Footer />
       <CookieBanner />

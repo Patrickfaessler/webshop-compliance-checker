@@ -37,13 +37,13 @@ func settlePages() *httptest.Server {
 	// content after a timer with no network, announced by a loading status (SPA with a delayed data step)
 	mux.HandleFunc("/timer", func(w http.ResponseWriter, _ *http.Request) {
 		w.Write([]byte(`<!DOCTYPE html><html lang="de"><body><main id="m"><p role="status">Produkte werden geladen …</p></main>
-<script>setTimeout(() => { document.getElementById('m').innerHTML = '<h1>Kaffee</h1><a href="/produkt/a/">Produkt A</a>'; }, 1100);</script>
+<script>setTimeout(() => { document.getElementById('m').innerHTML = '<h1>Kaffee</h1><a href="/produkt/' + 'a/">Produkt A</a>'; }, 1100);</script>
 </body></html>`))
 	})
 	// W5: content after a timer, only a plain "Wird geladen …" paragraph says the page is not ready
 	mux.HandleFunc("/placeholder", func(w http.ResponseWriter, _ *http.Request) {
 		w.Write([]byte(`<!DOCTYPE html><html lang="de"><body><main id="m"><p>Wird geladen …</p></main>
-<script>setTimeout(() => { document.getElementById('m').innerHTML = '<h1>Fleecejacke</h1>'; }, 1100);</script>
+<script>setTimeout(() => { document.getElementById('m').innerHTML = '<h1>Fleece' + 'jacke</h1>'; }, 1100);</script>
 </body></html>`))
 	})
 	// content after a slow API request, no loading indicator
@@ -109,4 +109,37 @@ func containsLink(links []string, suffix string) bool {
 		}
 	}
 	return false
+}
+
+// Spec: C-1a — common German and English loading wordings count as a loading indicator. The content arrives by timer
+// after 1.2 s without a network request and the DOM is quiet before, so only the indicator keeps the page busy.
+func TestRenderWaitsForLoadingWords(t *testing.T) {
+	s := openOrSkip(t, &Crawler{Validate: allowLoopback})
+	indicators := map[string]string{
+		"werden":  `<p role="status">Produkte werden geladen</p>`,
+		"nospace": `<div class="loading">Laden…</div>`,
+		"warten":  `<p role="status">Bitte warten, die Produkte kommen gleich</p>`,
+		"wait":    `<div class="spinner">Please wait</div>`,
+	}
+	mux := http.NewServeMux()
+	for name, ind := range indicators {
+		mux.HandleFunc("/"+name, func(w http.ResponseWriter, _ *http.Request) {
+			w.Write([]byte(`<!DOCTYPE html><html lang="de"><body><main id="m">` + ind + `</main>
+<script>setTimeout(() => { document.getElementById('m').innerHTML = '<h1>Fleece' + 'jacke</h1>'; }, 1200);</script>
+</body></html>`))
+		})
+	}
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	for name := range indicators {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		r, err := s.Render(ctx, srv.URL+"/"+name, 15*time.Second)
+		cancel()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !strings.Contains(r.Page.HTML, "<h1>Fleecejacke</h1>") {
+			t.Errorf("%s: page read while %q was still shown", name, indicators[name])
+		}
+	}
 }

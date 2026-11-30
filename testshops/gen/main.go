@@ -22,17 +22,13 @@ func main() {
 		out = os.Args[1]
 	}
 	all := shops()
+	must(clean(out))
 	for _, s := range all {
-		// only this generator's shops are replaced; other folders (the React shop, built by testshops/react) stay
-		dir := filepath.Join(out, s.Slug)
-		if err := os.RemoveAll(dir); err != nil {
-			log.Fatal(err)
-		}
-		if err := writeShop(dir, s); err != nil {
+		if err := writeShop(filepath.Join(out, s.Slug), s); err != nil {
 			log.Fatal(err)
 		}
 	}
-	must(os.WriteFile(filepath.Join(out, "index.html"), []byte(overview(append(all, builtElsewhere(out, all)...))), 0o644))
+	must(os.WriteFile(filepath.Join(out, "index.html"), []byte(overview(append(all, builtElsewhere(out)...))), 0o644))
 	must(os.WriteFile(filepath.Join(out, ".nojekyll"), nil, 0o644)) // serve files as they are
 	log.Printf("wrote %d shops to %s", len(all), out)
 }
@@ -627,22 +623,46 @@ func overview(all []Shop) string {
 	return b.String()
 }
 
-// builtElsewhere reads the expected.json of shop folders in out that this generator does not write
-// (testshops/react), so the overview lists them too.
-func builtElsewhere(out string, own []Shop) []Shop {
-	mine := map[string]bool{}
-	for _, s := range own {
-		mine[s.Slug] = true
+// external are the shop folders in site/ that other builds write (slug → source). The generator keeps them and lists
+// them on the overview; everything else in site/ is its own output and is deleted before writing, so a renamed or
+// removed shop never stays behind (T-3).
+var external = map[string]string{"roesterei": "testshops/react (npm run build)"}
+
+// clean deletes everything in out except the external shop folders.
+func clean(out string) error {
+	entries, err := os.ReadDir(out)
+	if os.IsNotExist(err) {
+		return os.MkdirAll(out, 0o755)
 	}
-	paths, _ := filepath.Glob(filepath.Join(out, "*", "expected.json"))
-	sort.Strings(paths)
-	var extra []Shop
-	for _, p := range paths {
-		slug := filepath.Base(filepath.Dir(p))
-		if mine[slug] {
+	if err != nil {
+		return err
+	}
+	for _, en := range entries {
+		if _, keep := external[en.Name()]; keep && en.IsDir() {
 			continue
 		}
+		if err := os.RemoveAll(filepath.Join(out, en.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// builtElsewhere reads the expected.json of the external shops that have been built, so the overview lists them too.
+func builtElsewhere(out string) []Shop {
+	var slugs []string
+	for slug := range external {
+		slugs = append(slugs, slug)
+	}
+	sort.Strings(slugs)
+	var extra []Shop
+	for _, slug := range slugs {
+		p := filepath.Join(out, slug, "expected.json")
 		raw, err := os.ReadFile(p)
+		if os.IsNotExist(err) {
+			log.Printf("%s not built yet (%s); not on the overview", slug, external[slug])
+			continue
+		}
 		must(err)
 		var x struct {
 			Shop          string            `json:"shop"`

@@ -5,7 +5,7 @@ import Loading from '../components/Loading.jsx'
 import Title from '../components/Title.jsx'
 import NotFound from './NotFound.jsx'
 
-const NAMES = { bohnen: 'Kaffeebohnen', espresso: 'Espresso', zubehoer: 'Zubehör' }
+export const NAMES = { bohnen: 'Kaffeebohnen', espresso: 'Espresso', zubehoer: 'Zubehör' }
 
 export default function Category() {
   const { cat } = useParams()

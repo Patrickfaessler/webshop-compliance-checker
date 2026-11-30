@@ -9,11 +9,13 @@
     "A4": "passed",
     "A5": "failed",
     "A6": "passed",
+    "A7": "failed",
+    "I1": "info",
     "R1": "passed",
     "R2": "passed",
     "R5": "passed"
   },
-  "expectedScore": 50,
+  "expectedScore": 45,
   "pages": [
     "index.html",
     "kategorie/bohnen",
@@ -40,8 +42,8 @@
     },
     {
       "page": "produkt/*",
-      "rule": "A2",
-      "what": "Galerie-Vorschaubilder ohne alt in Buttons ohne Text"
+      "rule": "A2, A7",
+      "what": "Galerie-Vorschaubilder ohne alt in Buttons ohne Text (A7 seit W7 D7: Button ohne Namen)"
     },
     {
       "page": "produkt/*",
@@ -105,8 +107,5 @@
     "versteckte h5 auf ueber-uns (hidden, muss von A4 ignoriert werden)",
     "modaler Cookie-Dialog (aria-modal) ist bei jedem Laden offen, fixiert am unteren Rand"
   ],
-  "note": "expected/expectedScore are the correct results for the implemented rules (A1-A6, R1, R2, R5), checked with the data delay set to 0 and, since C-1a, with the real 700 ms delay. knownGaps lists where today's scanner differs and why; the e2e test logs those instead of failing. Remove an entry once it is fixed. Also not detected yet (no rule state change): the React onClick divs (A5 not-focusable). Source: testshops/react (npm run build). R3, R4, R6, R7 defects are planted for later.",
-  "knownGaps": {
-    "pages": "?sort=name / ?sort=preis auf den Kategorieseiten und /roesterei vs. /roesterei/ (Weiterleitung) zählen als eigene Seiten; der Crawler fasst Seiten nicht nach Ziel-URL nach der Weiterleitung oder ohne reine Sortier-Parameter zusammen."
-  }
+  "note": "expected/expectedScore are the correct results for the implemented rules (A1-A6, R1, R2, R5), checked with the data delay set to 0 and, since C-1a, with the real 700 ms delay. knownGaps lists where today's scanner differs and why; the e2e test logs those instead of failing. Remove an entry once it is fixed. Also not detected yet (no rule state change): the React onClick divs (A5 not-focusable). Source: testshops/react (npm run build). R3, R4, R6, R7 defects are planted for later."
 }
