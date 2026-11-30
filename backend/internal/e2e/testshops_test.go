@@ -43,6 +43,29 @@ type expectation struct {
 	ExpectedScore int               `json:"expectedScore"`
 	Pages         []string          `json:"pages"`
 	Planted       []planted         `json:"planted"`
+	// KnownGaps names checks ("pages" or a rule ID) where today's scanner is known to differ from the
+	// correct result in Expected; such a mismatch is logged, not failed (T-3a).
+	KnownGaps map[string]string `json:"knownGaps"`
+}
+
+// ruleGap reports whether a known gap names a rule (not only "pages"), so the score may differ (T-3a).
+func (e expectation) ruleGap() bool {
+	for k := range e.KnownGaps {
+		if k != "pages" {
+			return true
+		}
+	}
+	return false
+}
+
+// mismatch fails the test, or only logs it when the shop lists the check as a known gap. Spec: T-3a.
+func (e expectation) mismatch(t *testing.T, key, format string, args ...any) {
+	t.Helper()
+	if gap, ok := e.KnownGaps[key]; ok {
+		t.Logf("known gap %s: "+format+" (%s)", append([]any{key}, append(args, gap)...)...)
+		return
+	}
+	t.Errorf(format, args...)
 }
 
 // planted is one defect built into a test shop on purpose.
@@ -109,8 +132,10 @@ func TestShops(t *testing.T) {
 			sort.Strings(got)
 			want := append([]string(nil), exp.Pages...)
 			sort.Strings(want)
-			if len(got) != len(want) {
-				t.Errorf("pages crawled = %v, want %v", got, want)
+			if !equalStrings(got, want) {
+				exp.mismatch(t, "pages", "pages crawled = %v, want %v", got, want)
+			} else if _, ok := exp.KnownGaps["pages"]; ok {
+				t.Logf("known gap pages no longer occurs: remove it from %s", expPath)
 			}
 
 			var outcomes []scoring.Outcome
@@ -123,12 +148,18 @@ func TestShops(t *testing.T) {
 					t.Fatal(err)
 				}
 				if want := exp.Expected[m.ID]; string(result.State) != want {
-					t.Errorf("%s: state = %s, want %s; findings: %+v", m.ID, result.State, want, result.Findings)
+					exp.mismatch(t, m.ID, "%s: state = %s, want %s; findings: %+v", m.ID, result.State, want, result.Findings)
+				} else if _, ok := exp.KnownGaps[m.ID]; ok {
+					t.Logf("known gap %s no longer occurs: remove it from %s", m.ID, expPath)
 				}
 				outcomes = append(outcomes, scoring.Outcome{Severity: m.Severity, State: result.State})
 			}
 			if score, _ := scoring.Score(outcomes); score != exp.ExpectedScore {
-				t.Errorf("score = %d, want %d", score, exp.ExpectedScore)
+				if exp.ruleGap() { // T-3a: only a known rule gap may move the score; a page-count gap never does
+					t.Logf("score = %d, want %d (shop has known rule gaps)", score, exp.ExpectedScore)
+				} else {
+					t.Errorf("score = %d, want %d", score, exp.ExpectedScore)
+				}
 			}
 		})
 	}
@@ -179,6 +210,19 @@ func TestShopKeyboardModes(t *testing.T) {
 			}
 		}
 	}
+}
+
+// equalStrings reports whether two sorted lists are equal (duplicates count).
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // httpGetter fetches robots.txt and the other site files from the local test server (crawler.Getter, no SSRF

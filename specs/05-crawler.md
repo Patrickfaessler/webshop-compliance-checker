@@ -27,7 +27,8 @@ keyboard probe) only when it has settled:
 - at least 0.7 s after the load event (cookie banners often appear on a timer), at most 2 s;
 - settled = no network request in flight for 0.5 s **and** no DOM change for 0.5 s **and** no visible loading
   indicator: `[aria-busy="true"]`, `role=progressbar`, or a `role=status` / `.loading` / `.spinner` / `.skeleton`
-  element whose text says it is loading (`wird geladen`, `lädt`, `loading`), or any visible text whose whole content
+  element whose text says it is loading (`wird geladen`, `werden geladen`, `lädt`, `laden…`, `bitte warten`, `loading`,
+  `please wait`; review of #12, 2026-11-30), or any visible text whose whole content
   is a loading phrase (`Wird geladen …`, `Bitte warten`, `Loading…`; W5, 2026-11-30);
 - reaching 2 s is not an error: the page is read as it is then (pages that never stop changing, e.g. tickers).
 

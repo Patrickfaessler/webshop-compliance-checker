@@ -66,7 +66,7 @@ const settleScript = `(() => {
       .observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   }
   const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-  const word = /(wird geladen|lädt|laden …|laden\.\.\.|loading)/i;
+  const word = /(wird geladen|werden geladen|lädt|laden\s*(…|\.\.\.)|bitte warten|loading|please wait)/i;
   let busy = Array.from(document.querySelectorAll('[aria-busy="true"]')).some(visible);
   if (!busy) {
     busy = Array.from(document.querySelectorAll('[role="status"],[role="progressbar"],.loading,.spinner,.skeleton'))
