@@ -105,3 +105,40 @@ func TestCapturePagesBudget(t *testing.T) {
 		t.Errorf("targets = %+v", got)
 	}
 }
+
+// Spec: FX-1c — previews are passed for at most MaxPreviews findings; the after box is kept for those only.
+func TestCapturePagesPreviews(t *testing.T) {
+	var fs []scan.Finding
+	for i := 0; i < MaxPreviews+3; i++ {
+		fs = append(fs, scan.Finding{URL: "u", Selector: "#x", Fix: &rules.Fix{Preview: &rules.FixPreview{Kind: "style", Prop: "color", Value: "#000"}}})
+	}
+	fs = append(fs, scan.Finding{URL: "u", Selector: "#y"}) // no fix
+	plan := shotPlan(fs, []string{"u"}, MaxShotPages)
+	var got int
+	shots, out := capturePages(context.Background(), fs, plan, 1<<20, func(_ string, ts []crawler.Target) (crawler.Capture, error) {
+		c := crawler.Capture{Image: []byte{1}, AfterImage: []byte{2}, Width: 10, Height: 10}
+		for _, tg := range ts {
+			if tg.Preview != nil {
+				got++
+			}
+			pl := crawler.Placement{Position: crawler.PosElement, Box: &crawler.Box{Width: 1, Height: 1}}
+			c.Placements, c.AfterPlacements = append(c.Placements, pl), append(c.AfterPlacements, pl)
+		}
+		return c, nil
+	})
+	if got != MaxPreviews {
+		t.Errorf("previews = %d, want %d", got, MaxPreviews)
+	}
+	if len(shots) != 1 || len(shots[0].AfterImage) == 0 {
+		t.Fatalf("shots = %+v", shots)
+	}
+	withAfter := 0
+	for _, f := range out {
+		if f.AfterBox != nil {
+			withAfter++
+		}
+	}
+	if withAfter != MaxPreviews {
+		t.Errorf("after boxes = %d, want %d", withAfter, MaxPreviews)
+	}
+}

@@ -12,19 +12,26 @@ import (
 
 const fixText = "Beschreibe das Bild in wenigen Worten, z. B. mit dem Produktnamen."
 
-// fixFor builds the A2 fix for an image element (spec A2 "Fix templates"); img may be nil.
-func fixFor(img *html.Node) *rules.Fix {
-	if name := productName(img); name != "" {
-		return &rules.Fix{TextDe: fixText, Code: fixes.Fill(`alt="{{productName}}"`, map[string]string{"productName": name})}
+// fixFor builds the A2 fix for an image element (spec A2 "Fix templates"); img may be nil. snippet is the
+// finding's snippet, the base of "Nachher" (FX-1b). The alt text is adjustable (FX-2, check "alt").
+func fixFor(img *html.Node, snippet string) *rules.Fix {
+	alt, note := productName(img), ""
+	if alt == "" {
+		alt, note = "Beschreibung des Bildes", `Beschreibung bitte anpassen. Rein dekorative Bilder bekommen alt="".`
 	}
-	return &rules.Fix{TextDe: fixText, Code: `alt="Beschreibung des Bildes"`,
-		NoteDe: `Beschreibung bitte anpassen. Rein dekorative Bilder bekommen alt="".`}
+	return fixes.FromTemplate(rules.FixTemplate{
+		TextDe: fixText, Code: `alt="{{alt}}"`, After: fixes.SetAttr(snippet, "alt", "{{alt}}"),
+		Params: []rules.FixParam{{Name: "alt", Kind: "text", LabelDe: "Alternativtext", Value: alt, Check: "alt"}},
+	}, note, nil)
 }
 
 // svgFix is the fix for svg-img-alt: an SVG graphic is named with aria-label, not alt.
-func svgFix() *rules.Fix {
-	return &rules.Fix{TextDe: "Gib der Grafik einen kurzen Namen.", Code: `aria-label="Beschreibung der Grafik"`,
-		NoteDe: "Beschreibung bitte anpassen."}
+func svgFix(snippet string) *rules.Fix {
+	return fixes.FromTemplate(rules.FixTemplate{
+		TextDe: "Gib der Grafik einen kurzen Namen.", Code: `aria-label="{{label}}"`,
+		After:  fixes.SetAttr(snippet, "aria-label", "{{label}}"),
+		Params: []rules.FixParam{{Name: "label", Kind: "text", LabelDe: "Name der Grafik", Value: "Beschreibung der Grafik", Check: "alt"}},
+	}, "Beschreibung bitte anpassen.", nil)
 }
 
 // productName is the text of the nearest heading or [itemprop=name] in the image's card. It looks at up to

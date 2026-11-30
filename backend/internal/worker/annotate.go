@@ -12,8 +12,11 @@ import (
 // MaxShotPages is the number of pages captured per scan (specs/11-report.md RP-4).
 const MaxShotPages = 15
 
-// MaxShotBytes is the total size of all screenshots of one scan (RP-4).
+// MaxShotBytes is the total size of all screenshots of one scan (RP-4), "after" screenshots included.
 const MaxShotBytes = 24 << 20
+
+// MaxPreviews is the number of findings per scan that get a visual "after" preview (FX-1c).
+const MaxPreviews = 15
 
 // CrawlAnnotator renders each page with findings once more in the browser and takes a screenshot (RP-1 … RP-4).
 type CrawlAnnotator struct {
@@ -47,7 +50,7 @@ func capturePages(ctx context.Context, findings []scan.Finding, plan []pagePlan,
 	capture func(url string, targets []crawler.Target) (crawler.Capture, error)) ([]scan.Shot, []scan.Finding) {
 	out := append([]scan.Finding(nil), findings...)
 	var shots []scan.Shot
-	used := 0
+	used, previews := 0, 0
 	for _, p := range plan {
 		if ctx.Err() != nil {
 			break
@@ -55,6 +58,10 @@ func capturePages(ctx context.Context, findings []scan.Finding, plan []pagePlan,
 		targets := make([]crawler.Target, len(p.idx))
 		for i, fi := range p.idx {
 			targets[i] = crawler.Target{Selector: out[fi].Selector, Snippet: out[fi].Snippet}
+			if f := out[fi].Fix; f != nil && f.Preview != nil && previews < MaxPreviews { // FX-1c
+				targets[i].Preview = f.Preview
+				previews++
+			}
 		}
 		c, err := capture(p.url, targets)
 		if err != nil {
@@ -66,11 +73,17 @@ func capturePages(ctx context.Context, findings []scan.Finding, plan []pagePlan,
 			break
 		}
 		used += len(c.Image)
-		shots = append(shots, scan.Shot{
+		shot := scan.Shot{
 			URL: p.url, Image: c.Image, Width: c.Width, Height: c.Height,
 			ViewportWidth: c.ViewportWidth, Truncated: c.Truncated,
-		})
+		}
 		applyPlacements(out, p.idx, c.Placements)
+		if len(c.AfterImage) > 0 && used+len(c.AfterImage) <= budget { // FX-1c, within RP-4
+			used += len(c.AfterImage)
+			shot.AfterImage = c.AfterImage
+			applyAfter(out, p.idx, targets, c.AfterPlacements)
+		}
+		shots = append(shots, shot)
 	}
 	return shots, out
 }
@@ -115,6 +128,18 @@ func applyPlacements(findings []scan.Finding, idx []int, pl []crawler.Placement)
 			findings[fi].Box = &scan.Box{X: b.X, Y: b.Y, Width: b.Width, Height: b.Height}
 		} else {
 			findings[fi].Box = nil
+		}
+	}
+}
+
+// applyAfter sets the "after" box of each finding that had a preview and was found again (FX-1c).
+func applyAfter(findings []scan.Finding, idx []int, targets []crawler.Target, pl []crawler.Placement) {
+	for i, fi := range idx {
+		if i >= len(pl) || targets[i].Preview == nil {
+			continue
+		}
+		if b := pl[i].Box; b != nil && pl[i].Position == crawler.PosElement {
+			findings[fi].AfterBox = &scan.Box{X: b.X, Y: b.Y, Width: b.Width, Height: b.Height}
 		}
 	}
 }

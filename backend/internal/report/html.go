@@ -87,6 +87,10 @@ type cardView struct {
 	CropMark                                 markView
 	CropAlt                                  string
 	Fix                                      *Fix
+	// FX-1c: the same area with the fix applied
+	HasAfterCrop bool
+	AfterSrc     template.URL
+	AfterMark    markView
 }
 
 // HTML renders the visual report (F14). The result contains no script and no external resources (RP-5).
@@ -189,6 +193,12 @@ func (r Report) sections(names map[string]string) ([]sectionView, bool) {
 				img = decoded
 			}
 		}
+		var afterImg image.Image // FX-1c
+		if hasShot && len(p.AfterImage) > 0 {
+			if decoded, err := jpeg.Decode(bytes.NewReader(p.AfterImage)); err == nil {
+				afterImg = decoded
+			}
+		}
 		marks := 0
 		for _, f := range fs {
 			n++
@@ -211,6 +221,13 @@ func (r Report) sections(names map[string]string) ([]sectionView, bool) {
 							c.CropMark.N, c.CropMark.SevClass = n, c.SevClass
 							c.CropAlt = fmt.Sprintf("Ausschnitt um Fundstelle %d", n)
 							crops++
+							if afterImg != nil && f.AfterBox != nil && crops < maxCrops {
+								if src, am, ok := crop(afterImg, *f.AfterBox, float64(p.Width)); ok {
+									c.HasAfterCrop, c.AfterSrc, c.AfterMark = true, src, am
+									c.AfterMark.N, c.AfterMark.SevClass = n, c.SevClass
+									crops++
+								}
+							}
 						}
 					} else {
 						omitted = true
@@ -310,8 +327,41 @@ func FindingCrops(sc scan.Scan) map[string][]byte {
 				out[f.ID] = b
 			}
 		}
+		// FX-1c: crops of the "after" screenshot, keyed AfterKey(id)
+		var after image.Image
+		for _, f := range sc.Findings {
+			if f.URL != sh.URL || f.AfterBox == nil || len(sh.AfterImage) == 0 {
+				continue
+			}
+			if after == nil {
+				decoded, err := jpeg.Decode(bytes.NewReader(sh.AfterImage))
+				if err != nil {
+					break
+				}
+				after = decoded
+			}
+			if b, ok := CropJPEG(after, Box{X: f.AfterBox.X, Y: f.AfterBox.Y, Width: f.AfterBox.Width, Height: f.AfterBox.Height}, float64(sh.Width)); ok {
+				out[AfterKey(f.ID)] = b
+			}
+		}
 	}
 	return out
+}
+
+// AfterKey is the FindingCrops key of a finding's "after" crop (FX-1c).
+func AfterKey(findingID string) string { return findingID + "#after" }
+
+// HasAfterCrop says whether FindingCrops has an "after" crop for f (FX-1c).
+func HasAfterCrop(sc scan.Scan, f scan.Finding) bool {
+	if f.AfterBox == nil {
+		return false
+	}
+	for _, sh := range sc.Shots {
+		if sh.URL == f.URL && len(sh.AfterImage) > 0 && sh.Width > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // HasCrop says whether FindingCrop can produce an image for f, without decoding.

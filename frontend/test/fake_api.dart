@@ -19,6 +19,7 @@ class FakeApi implements ApiClient {
   bool? createdKeyboardAllPages;
   int? createdKeyboardMaxPresses;
   int getCalls = 0;
+  int findingsCalls = 0; // FX-2e: editing a fix must not call the API
 
   @override
   Future<ScanStatus> createScan(String url, List<String> areas,
@@ -49,6 +50,7 @@ class FakeApi implements ApiClient {
 
   @override
   Future<ScanFindings> getFindings(String id) async {
+    findingsCalls++;
     if (findingsError != null) throw findingsError!;
     return findings ?? const ScanFindings(ruleResults: [], findings: []);
   }
@@ -56,6 +58,10 @@ class FakeApi implements ApiClient {
   @override
   Uri cropUri(String scanId, String findingId) => Uri.parse(
       'http://api.test/api/scans/$scanId/findings/$findingId/crop.jpg');
+
+  @override
+  Uri afterUri(String scanId, String findingId) => Uri.parse(
+      'http://api.test/api/scans/$scanId/findings/$findingId/after.jpg');
 }
 
 ScanStatus statusOf(

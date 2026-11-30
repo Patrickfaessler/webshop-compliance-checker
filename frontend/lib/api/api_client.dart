@@ -5,6 +5,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../fix_template.dart';
+
 class ScanStatus {
   const ScanStatus({
     required this.id,
@@ -23,7 +25,8 @@ class ScanStatus {
   });
 
   final String id;
-  final String status; // queued | running | done | incomplete | failed | blocked
+  final String
+      status; // queued | running | done | incomplete | failed | blocked
   final int pagesDone;
   final int pagesTotal;
   final int? score;
@@ -76,7 +79,8 @@ class RuleResult {
       this.info});
 
   final String ruleId;
-  final String state; // passed | failed | not_applicable | not_assessable | info
+  final String
+      state; // passed | failed | not_applicable | not_assessable | info
   final String decidedBy;
   final int pagesAffected;
 
@@ -140,18 +144,38 @@ class InfoCode {
 /// A suggested fix (F8, D-3); [origin] is `template` or `ai`.
 class FindingFix {
   const FindingFix(
-      {required this.origin, required this.textDe, this.code, this.noteDe});
+      {required this.origin,
+      required this.textDe,
+      this.code,
+      this.noteDe,
+      this.after,
+      this.template,
+      this.whereDe});
 
   final String origin;
   final String textDe;
   final String? code;
   final String? noteDe;
 
+  /// The snippet with the fix applied (FX-1b).
+  final String? after;
+
+  /// Adjustable form of the fix (FX-2a); null = fixed text.
+  final FixTemplate? template;
+
+  /// Where to change it in the shop system (FX-3).
+  final String? whereDe;
+
   factory FindingFix.fromJson(Map<String, dynamic> j) => FindingFix(
         origin: (j['origin'] as String?) ?? 'template',
         textDe: (j['textDe'] as String?) ?? '',
         code: j['code'] as String?,
         noteDe: j['noteDe'] as String?,
+        after: j['after'] as String?,
+        template: j['template'] is Map<String, dynamic>
+            ? FixTemplate.fromJson(j['template'] as Map<String, dynamic>)
+            : null,
+        whereDe: j['whereDe'] as String?,
       );
 }
 
@@ -167,6 +191,7 @@ class Finding {
       this.sub,
       this.explanationDe = '',
       this.hasCrop = false,
+      this.hasAfterCrop = false,
       this.fix});
 
   final String id;
@@ -181,6 +206,7 @@ class Finding {
   final String? sub;
   final String explanationDe;
   final bool hasCrop;
+  final bool hasAfterCrop; // FX-1c
   final FindingFix? fix;
 
   factory Finding.fromJson(Map<String, dynamic> j) => Finding(
@@ -194,6 +220,7 @@ class Finding {
         sub: j['sub'] as String?,
         explanationDe: (j['explanationDe'] as String?) ?? '',
         hasCrop: (j['hasCrop'] as bool?) ?? false,
+        hasAfterCrop: (j['hasAfterCrop'] as bool?) ?? false,
         fix: j['fix'] is Map<String, dynamic>
             ? FindingFix.fromJson(j['fix'] as Map<String, dynamic>)
             : null,
@@ -241,6 +268,9 @@ abstract class ApiClient {
 
   /// Screenshot crop around a finding's element (F8).
   Uri cropUri(String scanId, String findingId);
+
+  /// The same area with the default fix applied (FX-1c).
+  Uri afterUri(String scanId, String findingId);
 }
 
 const _apiBase =
@@ -261,6 +291,10 @@ class HttpApiClient implements ApiClient {
   @override
   Uri cropUri(String scanId, String findingId) =>
       Uri.parse('$_base/api/scans/$scanId/findings/$findingId/crop.jpg');
+
+  @override
+  Uri afterUri(String scanId, String findingId) =>
+      Uri.parse('$_base/api/scans/$scanId/findings/$findingId/after.jpg');
 
   @override
   Future<ScanStatus> createScan(String url, List<String> areas,

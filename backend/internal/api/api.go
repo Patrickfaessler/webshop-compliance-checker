@@ -73,6 +73,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/scans/{id}", s.getScan)
 	mux.HandleFunc("GET /api/scans/{id}/findings", s.getFindings)
 	mux.HandleFunc("GET /api/scans/{id}/findings/{findingId}/crop.jpg", s.findingCrop)
+	mux.HandleFunc("GET /api/scans/{id}/findings/{findingId}/after.jpg", s.findingAfterCrop) // FX-1c
 	mux.HandleFunc("GET /api/scans/{id}/report.json", s.reportJSON)
 	mux.HandleFunc("GET /api/scans/{id}/report.pdf", s.reportPDF)
 	mux.HandleFunc("GET /api/scans/{id}/report.html", s.reportHTML)
@@ -147,22 +148,53 @@ type findingJSON struct {
 	Sub           string   `json:"sub,omitempty"`
 	ExplanationDe string   `json:"explanationDe"`
 	HasCrop       bool     `json:"hasCrop"`
+	HasAfterCrop  bool     `json:"hasAfterCrop"` // FX-1c
 	Fix           *fixJSON `json:"fix,omitempty"`
 }
 
 // fixJSON is a suggested fix (08-api Suggestion). Origin is "template" until AI suggestions exist (D-3).
 type fixJSON struct {
-	Origin string `json:"origin"`
-	TextDe string `json:"textDe"`
-	Code   string `json:"code,omitempty"`
-	NoteDe string `json:"noteDe,omitempty"`
+	Origin   string        `json:"origin"`
+	TextDe   string        `json:"textDe"`
+	Code     string        `json:"code,omitempty"`
+	NoteDe   string        `json:"noteDe,omitempty"`
+	After    string        `json:"after,omitempty"`    // FX-1b
+	WhereDe  string        `json:"whereDe,omitempty"`  // FX-3
+	Template *templateJSON `json:"template,omitempty"` // FX-2a
+}
+
+// templateJSON is the adjustable fix: unfilled strings and parameters; the app fills them like fixes.Fill (FX-2b).
+type templateJSON struct {
+	TextDe string      `json:"textDe"`
+	Code   string      `json:"code"`
+	After  string      `json:"after,omitempty"`
+	Params []paramJSON `json:"params"`
+}
+
+type paramJSON struct {
+	Name    string            `json:"name"`
+	Kind    string            `json:"kind"`
+	LabelDe string            `json:"labelDe"`
+	Value   string            `json:"value"`
+	Options []string          `json:"options,omitempty"`
+	Check   string            `json:"check,omitempty"`
+	Context map[string]string `json:"context,omitempty"`
 }
 
 func toFixJSON(f *rules.Fix) *fixJSON {
 	if f == nil {
 		return nil
 	}
-	return &fixJSON{Origin: "template", TextDe: f.TextDe, Code: f.Code, NoteDe: f.NoteDe}
+	out := &fixJSON{Origin: "template", TextDe: f.TextDe, Code: f.Code, NoteDe: f.NoteDe, After: f.After, WhereDe: f.WhereDe}
+	if t := f.Template; t != nil {
+		tj := &templateJSON{TextDe: t.TextDe, Code: t.Code, After: t.After, Params: []paramJSON{}}
+		for _, p := range t.Params {
+			tj.Params = append(tj.Params, paramJSON{Name: p.Name, Kind: p.Kind, LabelDe: p.LabelDe, Value: p.Value,
+				Options: p.Options, Check: p.Check, Context: p.Context})
+		}
+		out.Template = tj
+	}
+	return out
 }
 
 func toStatus(sc scan.Scan) scanStatus {
@@ -295,7 +327,7 @@ func (s *Server) getFindings(w http.ResponseWriter, r *http.Request) {
 		out.Findings = append(out.Findings, findingJSON{
 			ID: f.ID, RuleID: f.RuleID, Severity: string(f.Severity), URL: f.URL, SummaryDe: f.SummaryDe,
 			Selector: f.Selector, Snippet: f.Snippet, Sub: f.Sub, ExplanationDe: f.ExplanationDe,
-			HasCrop: report.HasCrop(sc, f), Fix: toFixJSON(f.Fix),
+			HasCrop: report.HasCrop(sc, f), HasAfterCrop: report.HasAfterCrop(sc, f), Fix: toFixJSON(f.Fix),
 		})
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -308,7 +340,21 @@ func (s *Server) findingCrop(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, notFoundDe, 0)
 		return
 	}
-	img, ok := s.cachedCrop(r.Context(), sc, r.PathValue("findingId"))
+	s.serveCrop(w, r, sc, r.PathValue("findingId"))
+}
+
+// findingAfterCrop serves the same area with the fix preview applied (FX-1c).
+func (s *Server) findingAfterCrop(w http.ResponseWriter, r *http.Request) {
+	sc, ok := s.Store.Get(r.PathValue("id"))
+	if !ok {
+		problem(w, http.StatusNotFound, notFoundDe, 0)
+		return
+	}
+	s.serveCrop(w, r, sc, report.AfterKey(r.PathValue("findingId")))
+}
+
+func (s *Server) serveCrop(w http.ResponseWriter, r *http.Request, sc scan.Scan, key string) {
+	img, ok := s.cachedCrop(r.Context(), sc, key)
 	if !ok {
 		problem(w, http.StatusNotFound, "Für diese Fundstelle gibt es keinen Ausschnitt.", 0)
 		return

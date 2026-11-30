@@ -71,6 +71,12 @@ pre { background: var(--soft); border: 1px solid var(--line); border-radius: 4px
 .posnote { font-size: .9rem; border-left: 4px solid var(--line); padding-left: 8px; }
 .crop { position: relative; line-height: 0; margin-top: 8px; border: 1px solid var(--line); overflow: hidden; border-radius: 4px; }
 .crop img { width: 100%; height: auto; display: block; }
+.ba { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.ba figure { margin: 0; }
+.ba figcaption, .ba-label { font-size: .85rem; font-weight: 700; margin: 6px 0 2px; }
+.ba .crop { margin-top: 0; }
+pre.after { border-left: 4px solid var(--focus); }
+@media (max-width: 600px) { .ba { grid-template-columns: 1fr; } }
 .cropmark { position: absolute; border: 3px solid var(--mark); min-width: 8px; min-height: 8px; }
 footer { margin-top: 40px; }
 @media (max-width: 900px) {
@@ -187,13 +193,18 @@ footer { margin-top: 40px; }
           </div>
           {{if .Summary}}<p>{{.Summary}}</p>{{end}}
           {{if .PosNote}}<p class="posnote">{{.PosNote}}</p>{{end}}
-          {{if .HasCrop}}<div class="crop"><img src="{{.CropSrc}}" alt="{{.CropAlt}}"><span class="cropmark" style="{{.CropMark.Style}}"><span aria-hidden="true">{{.N}}</span></span></div>{{end}}
+          {{if .HasAfterCrop}}<div class="ba">
+            <figure><figcaption>Vorher</figcaption><div class="crop"><img src="{{.CropSrc}}" alt="{{.CropAlt}}, vorher"><span class="cropmark" style="{{.CropMark.Style}}"><span aria-hidden="true">{{.N}}</span></span></div></figure>
+            <figure><figcaption>Nachher (Vorschau mit dem Vorschlag)</figcaption><div class="crop"><img src="{{.AfterSrc}}" alt="Ausschnitt um Fundstelle {{.N}}, nachher mit dem Vorschlag"></div></figure>
+          </div>{{else if .HasCrop}}<div class="crop"><img src="{{.CropSrc}}" alt="{{.CropAlt}}"><span class="cropmark" style="{{.CropMark.Style}}"><span aria-hidden="true">{{.N}}</span></span></div>{{end}}
           <p class="loc">Stelle: <code>{{.Selector}}</code></p>
           {{if .Snippet}}<pre><code>{{.Snippet}}</code></pre>{{end}}
           {{with .Fix}}<div class="fix">
             <h5>So können Sie es beheben <span class="origin">(Vorlage)</span></h5>
             <p>{{.TextDe}}</p>
+            {{if .WhereDe}}<p class="note">{{.WhereDe}}</p>{{end}}
             {{if .Code}}<pre><code>{{.Code}}</code></pre>{{end}}
+            {{if .After}}<p class="ba-label">Nachher:</p><pre class="after"><code>{{.After}}</code></pre>{{end}}
             {{if .NoteDe}}<p class="note">{{.NoteDe}}</p>{{end}}
           </div>{{end}}
         </li>

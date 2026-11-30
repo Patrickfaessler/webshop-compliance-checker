@@ -1,6 +1,7 @@
 package crawler
 
 import (
+	"compliancechecker/internal/rules"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -48,6 +49,8 @@ type Box struct {
 type Target struct {
 	Selector string
 	Snippet  string
+	// Preview, if set, is applied after the first screenshot to take an "after" screenshot (FX-1c).
+	Preview *rules.FixPreview
 }
 
 // expect is what the matched element must look like (RP-3a). Empty Tag = not checked.
@@ -89,6 +92,9 @@ type Capture struct {
 	ViewportWidth int
 	Truncated     bool
 	Placements    []Placement
+	// FX-1c: the page again with every target's preview applied; nil when no target has one.
+	AfterImage      []byte
+	AfterPlacements []Placement
 }
 
 // rawBox is what the measuring script returns per selector.
@@ -166,14 +172,79 @@ func (s *Session) capture(ctx context.Context, timeout time.Duration, target str
 	}
 
 	c := Capture{Image: shot.Data, Width: w, Height: h, ViewportWidth: CaptureViewportWidth, Truncated: truncated}
-	for i, tg := range targets {
-		var rb rawBox
-		if i < len(m.Boxes) {
-			rb = m.Boxes[i]
+	c.Placements = placeAll(targets, m.Boxes, w, h)
+
+	// FX-1c: apply the declarative previews, measure again and take the "after" screenshot of the same size
+	if script, ok := previewScript(targets); ok {
+		if _, err := chromedp.Run(rctx, chromedp.Evaluate[chromedp.Void](script)); err == nil {
+			if m2, err := chromedp.Run(rctx, chromedp.Evaluate[measurement](measureScript(targets))); err == nil {
+				if after, err := chromedp.Call(rctx, page.CaptureScreenshot, page.CaptureScreenshotParams{
+					Format: page.CaptureScreenshotFormatJpeg, Quality: &q,
+					Clip:                  &page.Viewport{X: 0, Y: 0, Width: float64(w), Height: float64(h), Scale: 1},
+					CaptureBeyondViewport: &yes, FromSurface: &yes,
+				}); err == nil {
+					c.AfterImage, c.AfterPlacements = after.Data, placeAll(targets, m2.Boxes, w, h)
+				}
+			}
 		}
-		c.Placements = append(c.Placements, place(tg.Selector, rb, w, h))
 	}
 	return c, nil
+}
+
+func placeAll(targets []Target, boxes []rawBox, w, h int) []Placement {
+	out := make([]Placement, 0, len(targets))
+	for i, tg := range targets {
+		var rb rawBox
+		if i < len(boxes) {
+			rb = boxes[i]
+		}
+		out = append(out, place(tg.Selector, rb, w, h))
+	}
+	return out
+}
+
+// previewProps are the CSS properties a "style" preview may set (FX-1c); anything else is ignored.
+var previewProps = map[string]bool{"color": true, "background-color": true, "outline": true}
+
+// previewScript applies the targets' previews in the page: set a CSS property, or insert a visible label before
+// the element. Values travel as JSON data, never as code. ok is false when no target has a usable preview.
+func previewScript(targets []Target) (string, bool) {
+	type jsPreview struct {
+		Sel   string `json:"sel"`
+		Kind  string `json:"kind"`
+		Prop  string `json:"prop"`
+		Value string `json:"value"`
+	}
+	var ps []jsPreview
+	for _, t := range targets {
+		p := t.Preview
+		if p == nil || t.Selector == "" || t.Selector == "html" {
+			continue
+		}
+		if (p.Kind == "style" && previewProps[p.Prop]) || p.Kind == "label" {
+			ps = append(ps, jsPreview{Sel: t.Selector, Kind: p.Kind, Prop: p.Prop, Value: p.Value})
+		}
+	}
+	if len(ps) == 0 {
+		return "", false
+	}
+	js, _ := json.Marshal(ps)
+	return `(() => {
+  for (const p of ` + string(js) + `) {
+    let el = null;
+    try { el = document.querySelector(p.sel); } catch (e) { continue; }
+    if (!el) continue;
+    if (p.kind === "style") {
+      el.style.setProperty(p.prop, p.value, "important");
+    } else if (p.kind === "label") {
+      const l = document.createElement("label");
+      l.textContent = p.value;
+      if (el.id) l.htmlFor = el.id;
+      l.style.cssText = "display:block;font:inherit;color:inherit;margin:0 0 4px 0";
+      el.parentNode.insertBefore(l, el);
+    }
+  }
+})()`, true
 }
 
 // captureSize caps the page size to the screenshot limits (RP-2).

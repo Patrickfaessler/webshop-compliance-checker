@@ -9,6 +9,7 @@ import (
 	"golang.org/x/net/html"
 
 	"compliancechecker/internal/domutil"
+	"compliancechecker/internal/fixes"
 	"compliancechecker/internal/rules"
 )
 
@@ -86,11 +87,13 @@ func checkPage(p rules.Page, doc *html.Node) []rules.Finding {
 		if h.level == 1 {
 			h1s++
 			if h1s > 1 {
-				add(h.node, "multi-h1", &rules.Fix{TextDe: "Behalte nur eine <h1> und mache die anderen zu <h2>."})
+				add(h.node, "multi-h1", &rules.Fix{TextDe: "Behalte nur eine <h1> und mache die anderen zu <h2>.",
+					After: fixes.RenameHeading(domutil.OpeningTag(h.node), 2)}) // FX-1b
 			}
 		}
 		if i > 0 && h.level > hs[i-1].level+1 {
-			add(h.node, "skipped-level", &rules.Fix{TextDe: "Ändere <h" + strconv.Itoa(h.level) + "> zu <h" + strconv.Itoa(hs[i-1].level+1) + ">."})
+			add(h.node, "skipped-level", &rules.Fix{TextDe: "Ändere <h" + strconv.Itoa(h.level) + "> zu <h" + strconv.Itoa(hs[i-1].level+1) + ">.",
+				After: fixes.RenameHeading(domutil.OpeningTag(h.node), hs[i-1].level+1)}) // FX-1b
 		}
 		if isEmpty(h.node) {
 			add(h.node, "empty", &rules.Fix{TextDe: "Gib der Überschrift einen Text oder entferne das leere Element."})

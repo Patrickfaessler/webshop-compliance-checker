@@ -3,6 +3,7 @@ package a3
 import (
 	"testing"
 
+	"compliancechecker/internal/fixes"
 	"compliancechecker/internal/rules"
 )
 
@@ -50,5 +51,22 @@ func TestA3FixEdgeCases(t *testing.T) {
 	taken := run(t, `<div id="email"></div><input name="email">`, axe(`<input name="email">`))
 	if f := taken.Findings[0].Fix; f == nil || f.Code != "<label for=\"feld-1\">Email</label>\nid=\"feld-1\" am Feld ergänzen" {
 		t.Errorf("taken id: fix = %+v", f)
+	}
+}
+
+// Spec: FX-1b, FX-2a — the label text is a parameter; "Nachher" is the label plus the field (with the new id).
+func TestA3FixTemplate(t *testing.T) {
+	n := 0
+	f := labelFix(fixes.Tag(`<input type="email" name="email">`), `<input type="email" name="email">`,
+		func() int { n++; return n }, func(string) bool { return false })
+	if f.Template == nil || f.Template.Params[0].Name != "labelText" || f.Template.Params[0].Check != "label" {
+		t.Fatalf("template = %+v", f.Template)
+	}
+	want := "<label for=\"email\">Email</label>\n<input type=\"email\" name=\"email\" id=\"email\">"
+	if f.After != want {
+		t.Errorf("after = %q, want %q", f.After, want)
+	}
+	if f.Preview == nil || f.Preview.Kind != "label" {
+		t.Errorf("preview = %+v", f.Preview)
 	}
 }

@@ -1,6 +1,6 @@
 # 12 From finding to fix: before/after and adjustable suggestions
 
-Status: draft (idea, 2026-11-28) · builds on F8, D-3, RP-13 · IDs `FX-*`
+Status: FX-1/FX-2/FX-3 partly implemented (2026-11-28, see "Implementation state") · builds on F8, D-3, RP-13 · IDs `FX-*`
 
 Today a finding shows **what** is wrong and one fixed template text (`rules.Fix{TextDe, Code, NoteDe}`). The next step is
 to help the owner **actually fix it**: show the change before and after, and let them adjust the suggestion to their shop
@@ -31,7 +31,7 @@ before copying it.
 ## Adjustable suggestion (FX-2)
 
 - **FX-2a** A fix template declares its **parameters** (name, kind, German label, default value, validation), e.g.
-  A1 `suggestedFg` (colour), A2 `alt` (text), A3 `label` (text), A6 `lang` (select), R6 `label` (select + free text).
+  A1 `suggestedFg` (colour), A2 `alt` (text; SVG: `label`), A3 `labelText` (text), A6 `lang` (select), R6 `label` (select + free text).
   `rules.Fix` gains `Template` (the unfilled text/code) and `Params []FixParam`; the filled `TextDe`/`Code` stay, so the
   report and older clients keep working (additive, JSON `version` stays 1).
 - **FX-2b** The app page `/r/:id/f/:fid` shows the parameters as form fields. Changing a value refills text, code and the
@@ -62,6 +62,20 @@ before copying it.
 
 - "Diese Seite erneut prüfen": a single-page scan of the finding's rule after the owner changed their shop. Counts as a scan
   for rate limits (C-RL). Depends on F9 (postponed, ADR-6); listed here so FX-2 keeps the rule and page in the request.
+
+## Implementation state (2026-11-28)
+
+- Done: `rules.Fix{After, Template, Preview, WhereDe}`; snippet patches in `backend/internal/fixes/patch.go` (only the first
+  opening tag changes); templates with parameters for A1, A2 (img + SVG), A3, A6; "Nachher" code for A1, A2, A3, A4
+  (`skipped-level`, `multi-h1`), A6. Visual preview (FX-1c) for A1 (`style` color) and A3 (`label` inserted before the
+  field): `crawler.Capture` applies the declarative previews (whitelisted CSS properties, label text as JSON data) after
+  the first screenshot and takes an "after" screenshot of the same size (counts against RP-4); max `worker.MaxPreviews` = 15.
+  API: `fix.after`, `fix.template`, `fix.whereDe`, `hasAfterCrop`, `GET …/findings/{fid}/after.jpg`. Report: before/after
+  crops side by side, "Nachher:" code. App: parameter fields, live check (FX-2c: contrast, alt, label, lang), −/+ markers,
+  "Angepassten Vorschlag kopieren", reset; `lib/fix_template.dart` mirrors `fixes.Fill`; parity table `testdata/fill-cases.json`.
+  FX-3 texts for WooCommerce, Shopify, Shopware in `fixes/where.go`, set by the worker.
+- Open: FX-1d views for A2 (screen-reader text), A4 (outline), A5, R1/R2/R5 template text; R6 (rule not built yet);
+  "als Datei speichern" (FX-2e); FX-4 (needs the AI fallback); FX-5 (Later).
 
 ## Acceptance
 
