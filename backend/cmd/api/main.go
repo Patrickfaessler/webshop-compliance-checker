@@ -21,17 +21,7 @@ import (
 	"compliancechecker/internal/fetch"
 	"compliancechecker/internal/pgstore"
 	"compliancechecker/internal/ratelimit"
-	"compliancechecker/internal/rules"
-	"compliancechecker/internal/rules/a1"
-	"compliancechecker/internal/rules/a2"
-	"compliancechecker/internal/rules/a3"
-	"compliancechecker/internal/rules/a4"
-	"compliancechecker/internal/rules/a5"
-	"compliancechecker/internal/rules/a6"
-	"compliancechecker/internal/rules/i1"
-	"compliancechecker/internal/rules/r1"
-	"compliancechecker/internal/rules/r2"
-	"compliancechecker/internal/rules/r5"
+	"compliancechecker/internal/ruleset"
 	"compliancechecker/internal/scan"
 	"compliancechecker/internal/ssrf"
 	"compliancechecker/internal/worker"
@@ -135,11 +125,7 @@ func main() {
 		source = worker.FetchSource{Client: fetcher}
 	}
 
-	allRules := []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), r1.New(), r2.New(), r5.New(), i1.New()}
-	ruleMeta := map[string]rules.Meta{}
-	for _, r := range allRules {
-		ruleMeta[r.Meta().ID] = r.Meta()
-	}
+	allRules, ruleMeta := ruleset.All(), ruleset.Meta()
 
 	runner := &worker.Runner{
 		Store:     store,
