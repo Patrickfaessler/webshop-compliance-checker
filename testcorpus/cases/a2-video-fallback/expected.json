@@ -1,1 +1,1 @@
-{"spec": ["A2-1"], "kind": "clean", "source": "fieldtest-1 W1", "expect": {"A2": "passed"}, "pending": "W1 rendered visibility"}
+{"spec": ["A2-1"], "kind": "clean", "source": "fieldtest-1 W1", "expect": {"A2": "passed"}}

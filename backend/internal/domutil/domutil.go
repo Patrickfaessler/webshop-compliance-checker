@@ -85,10 +85,15 @@ func VisibleText(n *html.Node) string {
 // Hidden reports whether n (or an ancestor) is hidden from all users by markup we can see without
 // computed styles: `hidden` attribute, aria-hidden="true" or inline display:none / visibility:hidden.
 // Limitation: stylesheet rules are not evaluated.
+//
+// Content of a <template> is never part of the document and always counts as hidden (W1).
 func Hidden(n *html.Node) bool {
 	for p := n; p != nil; p = p.Parent {
 		if p.Type != html.ElementNode {
 			continue
+		}
+		if p != n && p.Data == "template" {
+			return true
 		}
 		if _, ok := Attr(p, "hidden"); ok {
 			return true
@@ -104,6 +109,48 @@ func Hidden(n *html.Node) bool {
 		}
 	}
 	return false
+}
+
+// HiddenMark is the attribute the crawler sets on elements the browser does not render (W1).
+const HiddenMark = "data-wcc-hidden"
+
+// NotRendered reports whether n is not shown on the captured page: Hidden, marked by the crawler (on n or an
+// ancestor), or, also without a browser, inside a closed <dialog> or the fallback content of <video>, <audio> or
+// <object>. Headings and images are judged only when rendered (A2, A4); form fields keep being judged when merely
+// hidden, because they can be opened (A3).
+func NotRendered(n *html.Node) bool {
+	if Hidden(n) {
+		return true
+	}
+	for p := n; p != nil; p = p.Parent {
+		if p.Type != html.ElementNode {
+			continue
+		}
+		if v, ok := Attr(p, HiddenMark); ok && v == "1" {
+			return true
+		}
+		if p == n {
+			continue
+		}
+		if p.Data == "dialog" {
+			if _, open := Attr(p, "open"); !open {
+				return true
+			}
+		}
+		if (p.Data == "video" || p.Data == "audio" || p.Data == "object") && n.Data != "source" && n.Data != "track" {
+			return true
+		}
+	}
+	return false
+}
+
+// StripHiddenMark removes the crawler's W1 mark from an HTML snippet and reports whether it was there.
+func StripHiddenMark(s string) (string, bool) {
+	m := " " + HiddenMark + `="1"`
+	if !strings.Contains(s, m) {
+		return s, false
+	}
+	return strings.ReplaceAll(s, m, ""), true
 }
 
 // Selector builds a CSS selector path such as `html > body > main > h3:nth-of-type(2)`.
@@ -143,6 +190,9 @@ func OpeningTag(n *html.Node) string {
 	var b strings.Builder
 	b.WriteString("<" + n.Data)
 	for _, a := range n.Attr {
+		if a.Key == HiddenMark {
+			continue
+		}
 		b.WriteString(fmt.Sprintf(` %s="%s"`, a.Key, a.Val))
 	}
 	b.WriteString(">")

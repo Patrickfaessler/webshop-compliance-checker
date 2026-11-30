@@ -140,6 +140,23 @@ measurement or acceptance named in it before it is built.
   the note when the start page's first path segment changes to a locale (`/en-eu/`) or `<html lang>` differs from the
   language of a country domain (`.de/.at/.ch` → de, `.fr` → fr, …).
 
+## Rendered visibility (C-8, 2026-11-30, from fieldtest-1 W1)
+
+The rules judge the captured HTML, which also holds content the visitor never sees: `<template>` content, closed
+`<dialog>`s and modals, elements hidden by stylesheet classes (`class="hidden"`), fallback content of `<video>`.
+In the field test this made up most A4 false alarms (e.g. 174 empty headings from one off-canvas `<template>`).
+
+- After the settle wait and **before** the DOM is read and axe runs, the crawler marks every image, svg, form field,
+  button, link, heading, `[role]` element, iframe and media element that the browser does not render
+  (`checkVisibility()` with `visibility:hidden`, plus fallback content of `<video>`/`<audio>`/`<object>`) with
+  `data-wcc-hidden="1"`. The mark is never shown: snippets drop it.
+- axe nodes on a marked element are dropped by every axe-based rule.
+- `domutil.Hidden` (all DOM rules) also treats `<template>` content as hidden; `domutil.NotRendered` adds the mark,
+  closed `<dialog>` and media fallback (also without a browser). A2 and A4 judge only rendered elements. A3 keeps
+  judging fields that are merely hidden, because filter boxes and dialogs open on a click and their fields need a
+  label then (a field test finding was a real defect of this kind).
+- Pages are judged in their initial state at the crawl viewport (see `open-questions.md`, viewport).
+
 ## Our own bot (C-BOT, 2026-11-28)
 
 - Product token `ComplianceCheckerBot`; User-Agent `ComplianceCheckerBot/0.2 (+<info URL>; …, no AI training)`. The info

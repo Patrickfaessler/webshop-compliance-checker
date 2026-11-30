@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -95,6 +96,43 @@ func allowLoopback(_ context.Context, raw string) error {
 }
 
 // Spec: A1, A2, A3 (axe input) — axe-core runs in the browser and reports violations.
+// Spec: W1 (C-8) — elements the browser does not render carry the mark in the captured HTML; axe nodes on them are
+// flagged Hidden with the mark removed from the snippet.
+func TestAnalyzeHTMLMarksHidden(t *testing.T) {
+	s := openOrSkip(t, &Crawler{})
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	html := `<!DOCTYPE html><html lang="de"><head><title>t</title><style>.hidden{display:none}</style></head><body><main>
+<h1>Shop</h1><h2 class="hidden" id="h"></h2><img id="vis" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Logo">
+<video><img id="fb" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></video>
+<dialog><h3 id="d">Filter</h3></dialog></main></body></html>`
+	p, err := s.AnalyzeHTML(ctx, "file://t.html", html, 20*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	marked := func(id string) bool {
+		return regexp.MustCompile(`<[a-z0-9]+ [^>]*id="` + id + `"[^>]*data-wcc-hidden="1"`).MatchString(p.HTML)
+	}
+	for _, id := range []string{"h", "fb", "d"} {
+		if !marked(id) {
+			t.Errorf("#%s not marked in the captured HTML", id)
+		}
+	}
+	if marked("vis") {
+		t.Error("visible image marked")
+	}
+	for _, v := range p.Axe.Violations {
+		for _, n := range v.Nodes {
+			if strings.Contains(n.HTML, "data-wcc-hidden") {
+				t.Errorf("%s: mark left in snippet %s", v.ID, n.HTML)
+			}
+			if strings.Contains(n.HTML, `id="fb"`) && !n.Hidden {
+				t.Errorf("%s: fallback image not flagged hidden", v.ID)
+			}
+		}
+	}
+}
+
 func TestAnalyzeHTMLRunsAxe(t *testing.T) {
 	s := openOrSkip(t, &Crawler{Validate: allowLoopback})
 	html := `<!DOCTYPE html><html lang="de"><head><title>t</title></head><body>

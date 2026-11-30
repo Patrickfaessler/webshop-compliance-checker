@@ -68,7 +68,7 @@ func hasHTMLElement(doc *html.Node) bool {
 func checkPage(p rules.Page, doc *html.Node) []rules.Finding {
 	var hs []heading
 	domutil.Walk(doc, func(n *html.Node) bool {
-		if n.Type == html.ElementNode && domutil.Hidden(n) {
+		if n.Type == html.ElementNode && domutil.NotRendered(n) { // W1: hidden headings are not in the outline
 			return false
 		}
 		if lvl, ok := level(n); ok {
