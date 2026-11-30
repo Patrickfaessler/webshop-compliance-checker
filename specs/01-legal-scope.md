@@ -43,13 +43,13 @@ R1 checks the EU minimum of Art. 5(1) E-Commerce Directive: name, geographic add
 number where applicable. Member states' additional duties are not checked. A legal notice that offers only a contact
 form and no e-mail address fails (CJEU C-298/07).
 
-## Languages of the legal rules (W7 D3, decided 2026-11-30)
+## Languages of the legal rules (W7 D3, decided 2026-11-30, changed the same day)
 
-R1, R2 and R5 judge pages in German and English (word lists in `backend/internal/lexicon`). **French comes next**
-(`lexicon/fr.go`, same structure: link words, R2 sections, withdrawal words and periods, labels), with ≥ 3 defect and
-≥ 3 clean corpus cases per rule, written or checked by someone who reads French. Other languages stay `not_assessable`
-with the language note until a second field test shows demand. An AI fallback for unknown languages stays out until
-ADR-3's conditions are specified (evidence quotes, never failed → passed).
+R1, R2 and R5 judge pages in **German and English only** (word lists in `backend/internal/lexicon`). Pages in any other
+language are `not_assessable` with the language note. The French lexicon first recommended in D3 was dropped by the
+team (2026-11-30): no one on the team reads French well enough to write and check the corpus cases, and the target
+shops are mostly German-language. An AI fallback for other languages stays out until ADR-3's conditions are specified
+(evidence quotes, never failed → passed).
 
 ## Required wording in every report
 

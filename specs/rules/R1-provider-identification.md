@@ -27,7 +27,7 @@ Deterministic version (2026-11-21). The AI fallback (D-2) is not built yet: wher
    **Embedded text:** a legal page whose content has an `<iframe>` and where fields are missing → `not_assessable`, note
    `Der Text ist eingebettet (iframe) und konnte nicht gelesen werden – bitte manuell prüfen.`
 2. **Language** of the legal page: stopword detector when sure, else `<html lang>` if de/en, else the language whose
-   lexicon has ≥ 2 hits on the page. Only de and en are supported; otherwise `not_assessable` (French next, `01-legal-scope.md`, W7 D3).
+   lexicon has ≥ 2 hits on the page. Only de and en are supported; otherwise `not_assessable` (no further languages planned, `01-legal-scope.md`, W7 D3).
 3. **Text:** fields are searched in the content text (visible text without header, nav, footer, aside, forms). A field
    not found there is searched again in the full text of the same page (R1-10), so an e-mail in the page footer counts.
 4. **Fields**, each found / unsure / missing:
