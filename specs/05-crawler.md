@@ -180,3 +180,20 @@ Banner not found → R3/R4 `not_assessable` unless trackers load in `no_interact
 - **C-RL-PROXY:** behind a reverse proxy, `TRUSTED_PROXIES` (comma-separated CIDRs) names the proxy addresses. Only for a request whose connecting address is in that list, the client IP is the **last** entry of `X-Forwarded-For` (the one the proxy itself appended; earlier entries are client-controlled). Otherwise `X-Forwarded-For` is ignored. Empty = never trust it.
 - Global cap on running scans; excess scans are queued and show the queue position.
 - Optional proof-of-work or CAPTCHA token on `POST /scans` if abuse appears (decision deferred).
+
+## Proposed changes (W7, D1, D2, D9, decision open)
+
+> Proposal from field test 1, not in effect. The rule text above stays valid until the team decides; then this block
+> is merged into it (status `reviewed`) or deleted. Recommendation and options: W7 decisions list (D1, D2, D9).
+
+- **C-9 Viewport (D1).** Every tab that crawls, runs axe-core or the keyboard probe uses a 1280×900 viewport
+  (device scale 1), the same as the report screenshots (RP-1). Today the crawl tab sets none and headless Chromium
+  renders at 800×600. Changing it shifts the results of every rule: corpus, test shops and the field-test baseline
+  are re-run in the same change. A mobile pass (390 px) is a separate, later option.
+- **C-10 Cart and checkout behind robots.txt (D2).** Option (a), current: obey robots.txt and say so in the report.
+  Later option (c): after the shop owner proves ownership for this scan (a one-time token served by the shop as
+  `<meta name="wcc-verify">` or `/.well-known/wcc-verify.txt`; no account, ADR-1), the crawler may load the cart and
+  the first checkout step despite `Disallow`, read-only, at most 2 pages, never submitting a form (C-3).
+- **C-6g Shop outside the EU (D9).** When no page shows an EU language, an EUR or other EU currency, or shipping to
+  an EU country, the report adds the note `Der Shop richtet sich nicht erkennbar an Kunden in der EU. Die Rechtsregeln
+  folgen EU-Recht (ADR-2).` No rule state changes.

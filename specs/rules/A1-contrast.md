@@ -36,3 +36,19 @@ Text und Hintergrund sind zu ähnlich in der Farbe. Menschen mit Sehschwäche k�
 - A1-2: large text threshold 3:1 applies.
 - A1-3: suggested colour always reaches the required ratio (property test).
 - A1-F: every finding carries a fix (origin `template`, non-empty German text); page values in the code are HTML-escaped.
+
+## Proposed changes (W7, D4, D9, decision open)
+
+> Proposal from field test 1, not in effect. The rule text above stays valid until the team decides; then this block
+> is merged into it (status `reviewed`) or deleted. Recommendation and options: W7 decisions list (D4, D9).
+
+- **Logic 6 (D4): pseudo-element backgrounds.** For each `color-contrast` node that axe reports `incomplete` with
+  `messageKey` `pseudoContent`, the crawler computes the boxes of the `::before`/`::after` pseudo-elements of the
+  node's ancestors from their computed styles (`position`, insets, `width`/`height`, `transform: none` only). When no
+  such box with a non-transparent background intersects the node's text box, axe re-runs `color-contrast` for exactly
+  those nodes with the check option `ignorePseudo: true`; its result replaces the incomplete one. Otherwise the node
+  stays incomplete. Never `ignorePseudo` for the whole page (buttons drawing their background with `::before` would
+  become false alarms). Acceptance A1-6: corpus `a1-pseudo-wrapper` becomes `failed` (grey text 2.18:1 below a
+  decorative `::before` bar); a new clean case with a `::before` button background stays `passed`.
+- **Explanation (D9, logotypes).** Add to `explanation_de`: `Logos und Markennamen sind von der Regel ausgenommen.`
+  Logotypes are not detected.

@@ -54,3 +54,19 @@ Wer personenbezogene Daten verarbeitet, muss darüber informieren: wer verantwor
 - R2-8: a policy embedded in an iframe → not_assessable (note as R1).
 - R2-9: an off-site policy link plus a "Datenschutz-Einstellungen" `#` link or a blog teaser "Datenschutz im Alltag" → not_assessable, not failed; a `<div class="footer">` link beats a teaser in the main text.
 - R2-F: every finding carries a fix (origin template, non-empty German text).
+
+## Proposed changes (W7, D8, decision open)
+
+> Proposal from field test 1, not in effect. The rule text above stays valid until the team decides; then this block
+> is merged into it (status `reviewed`) or deleted. Recommendation and options: W7 decisions list (D8).
+
+- **Result mapping (D8).** Replace the 5-of-6 tolerance:
+
+  | Section markers found | State |
+  | --- | --- |
+  | 6 of 6 | passed, note as today |
+  | 5 of 6 | not_assessable, note `Ein Pflichtabschnitt wurde nicht gefunden: <Abschnitt>. Bitte selbst prüfen – er kann anders benannt sein.` |
+  | ≤ 4 of 6 | failed (`incomplete-sections`, as today) |
+
+  Reason: a policy missing a topic of Art. 13 GDPR must not show green; a missed marker must not produce a false
+  "fehlt" either. Acceptance R2-10: corpus `r2-loeschung-no-retention` becomes `not_assessable` with that note.

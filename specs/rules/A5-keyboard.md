@@ -90,3 +90,20 @@ Nicht jeder kann eine Maus benutzen. Alle Bedienelemente müssen mit der Tab-Tas
   (30 s) runs out during the Tab loop, the presses so far count like a reached limit (A5-7, the note names the
   presses actually made).
 - A5-F: every finding carries a fix (origin `template`, non-empty German text); the selector goes into the CSS code unchanged (CSS, not HTML).
+
+## Proposed changes (W7, D5, D6, decision open)
+
+> Proposal from field test 1, not in effect. The rule text above stays valid until the team decides; then this block
+> is merged into it (status `reviewed`) or deleted. Recommendation and options: W7 decisions list (D5, D6).
+
+- **Logic 3a (D5): Escape before trap.** When the probe would report `trap` (focus cycles inside a region and cannot
+  leave with Tab or Shift+Tab), it presses Escape once in that region, then continues with Tab. If focus then reaches
+  an element outside the region, there is no trap: the region counts as a layer closed by Escape, a standard exit
+  method (WCAG 2.1.2). Only if focus still cannot leave is `trap` reported. The probe never clicks close buttons.
+  Acceptance A5-10: a search layer that holds focus and closes on Escape passes; the same layer without an Escape
+  handler fails with `trap`.
+- **Logic 5a (D6): weak focus indicator, hint only.** A focused element whose look changes passes 2.4.7 as today.
+  When the change is only a colour change of border, outline or background with a contrast below 3:1 between the
+  unfocused and focused colour, the rule adds the hint `Der Fokus ist nur schwach zu sehen (Kontrast unter 3:1).
+  Ein deutlicher Rahmen hilft Tastatur-Nutzern.` to `NoteDe` with the affected count. No finding, no state change:
+  a contrast minimum exists only in WCAG 2.2 AAA (2.4.13), above the level we check (WCAG 2.1 AA via EN 301 549).

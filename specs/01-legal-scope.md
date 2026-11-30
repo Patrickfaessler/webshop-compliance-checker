@@ -46,3 +46,18 @@ Each rule file has an `applies_when` field. Conditions the tool **cannot** decid
 | Rule | Reviewer | Date | Result |
 | --- | --- | --- | --- |
 | (none yet) | | | |
+
+## Proposed changes (W7, D3, decision open)
+
+> Proposal from field test 1, not in effect. The rule text above stays valid until the team decides; then this block
+> is merged into it (status `reviewed`) or deleted. Recommendation and options: W7 decisions list (D3).
+
+- **Languages of the legal rules (D3).** R1, R2 and R5 judge pages in German and English (word lists in
+  `backend/internal/lexicon`). Proposal: add French next (`lexicon/fr.go`, same structure: link words, R2 sections,
+  withdrawal words and periods, labels), with ≥ 3 defect and ≥ 3 clean corpus cases per rule, written or checked by
+  someone who reads French. Other languages keep `not_assessable` with the language note until a second field test
+  shows demand. An AI fallback for unknown languages stays out until ADR-3's conditions are specified (evidence
+  quotes, never failed → passed).
+- **R1 scope sentence.** R1 checks the EU minimum of Art. 5(1) E-Commerce Directive (name, geographic address,
+  e-mail address, register and VAT number where applicable), not each member state's additional duties. A legal
+  notice offering only a contact form and no e-mail address fails (CJEU C-298/07).

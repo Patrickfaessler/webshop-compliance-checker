@@ -41,3 +41,11 @@ Availability of domains and trademarks is **not** checked.
 | **Barrierefrei.shop** | descriptive; narrow (accessibility only) |
 
 Suggestion: **Lupe** or **CartCheck**. Pick one, then replace "working title" in the specs and `README.md`.
+
+## W7: decisions after field test 1 (2026-11-30)
+Nine questions from the field-test review, each with options and a recommendation, wait for a team decision:
+D1 viewport, D2 robots.txt and cart/checkout, D3 legal languages, D4 A1 pseudo-elements, D5 A5 Escape, D6 A5 weak
+focus, D7 icon-only links (new rule A7), D8 R2 threshold, D9 small notes. The proposed spec text sits in a
+"Proposed changes (W7 …)" section at the end of the affected spec (05-crawler, 01-legal-scope, A1, A5, A6, R2) and in
+`rules/A7-control-names.md`. Nothing there is in effect before the decision.
+
