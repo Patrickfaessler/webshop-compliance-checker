@@ -19,7 +19,7 @@ A rule is `failed` for the scan if at least one page violates it; the detail vie
 | Severity | Weight g | Rules |
 | --- | --- | --- |
 | critical | 3 | R1, R3, R4, R6, R7, A3, A5 |
-| warning | 2 | R2, R5, A1, A2, A4 |
+| warning | 2 | R2, R5, A1, A2, A4, A7 |
 | notice | 1 | A6 |
 
 ## Formula (S-1)

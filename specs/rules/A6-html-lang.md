@@ -28,6 +28,10 @@ Rendered DOM of each crawled page.
 ## Finding
 URL, selector `html`, snippet = opening `<html …>` tag.
 
+Helper documents (W7 D9, decided 2026-11-30, not yet implemented): HTML documents opened only inside a lightbox or
+popup (a link with `data-lightbox` or similar, or only an `<iframe>` source) are judged like pages, because visitors
+read them. The finding names them `Hilfsdokument (in einem Popup geöffnet)` so the owner can find the file.
+
 ## Explanation (German)
 Die Seite sagt nicht, in welcher Sprache sie geschrieben ist. Screenreader wissen dann nicht, wie sie den Text aussprechen sollen.
 
@@ -41,3 +45,4 @@ Die Seite sagt nicht, in welcher Sprache sie geschrieben ist. Screenreader wisse
 - A6-4: `lang="de-AT"` passes.
 - A6-F: every finding carries a fix (origin `template`, non-empty German text); page values in the code are HTML-escaped.
 - Corpus cases: `testcorpus/cases/a6-has-lang`, `a6-missing-lang` (more to add).
+

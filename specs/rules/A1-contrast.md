@@ -19,8 +19,13 @@ Rendered DOM with computed styles.
    `pseudoContent` (an ancestor's `::before`/`::after` draws a background; axe then gives up on every text above it)
    → pseudo-element note; otherwise a generic "bitte selbst prüfen" note. Without any axe result the crawl note explains
    it and A1 adds none.
-   Known gap: a decorative `::before` on a page wrapper makes the whole page not assessable. axe's `ignorePseudo`
-   would turn buttons whose background is a `::before` into false alarms, so it stays off (open question).
+6. Pseudo-element backgrounds (A1-6, W7 D4, decided 2026-11-30, not yet implemented). For each `color-contrast` node
+   that axe reports `incomplete` with `messageKey` `pseudoContent`, the crawler computes the boxes of the
+   `::before`/`::after` pseudo-elements of the node's ancestors from their computed styles (`position`, insets,
+   `width`/`height`; only `transform: none`). When no such box with a non-transparent background intersects the node's
+   text box, axe re-runs `color-contrast` for exactly those nodes with the check option `ignorePseudo: true`; its
+   result replaces the incomplete one. Otherwise the node stays incomplete. Never `ignorePseudo` for the whole page
+   (buttons that draw their background with `::before` would become false alarms).
 
 ## Result mapping
 | Situation | State |
@@ -34,7 +39,9 @@ Rendered DOM with computed styles.
 URL, selector, snippet, measured ratio, foreground/background colours.
 
 ## Explanation (German)
-Text und Hintergrund sind zu ähnlich in der Farbe. Menschen mit Sehschwäche können den Text schlecht lesen.
+Text und Hintergrund sind zu ähnlich in der Farbe. Menschen mit Sehschwäche können den Text schlecht lesen. Logos und Markennamen sind von der Regel ausgenommen.
+
+(The last sentence: W7 D9, 2026-11-30. WCAG 1.4.3 exempts logotypes; they are not detected.)
 
 ## Fix templates
 - Default: text `Ändere die Textfarbe von {{fg}} auf {{suggestedFg}} (Kontrast {{ratio}}:1).`, code `color: {{suggestedFg}};`. `suggestedFg` is the nearest colour (same hue and saturation, lightness changed) reaching the required ratio (`expectedContrastRatio`, default 4.5:1), computed algorithmically; `ratio` is the suggestion's own ratio with a German decimal comma and one decimal (e.g. `4,6`).
@@ -45,3 +52,5 @@ Text und Hintergrund sind zu ähnlich in der Farbe. Menschen mit Sehschwäche k�
 - A1-2: large text threshold 3:1 applies.
 - A1-3: suggested colour always reaches the required ratio (property test).
 - A1-F: every finding carries a fix (origin `template`, non-empty German text); page values in the code are HTML-escaped.
+- A1-6 (W7 D4): corpus `a1-pseudo-wrapper` becomes `failed` (grey text 2.18:1 below a decorative `::before` bar on the
+  page wrapper); a new clean case with a `::before` button background stays `passed`.

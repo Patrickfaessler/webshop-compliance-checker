@@ -42,18 +42,8 @@ Availability of domains and trademarks is **not** checked.
 
 Suggestion: **Lupe** or **CartCheck**. Pick one, then replace "working title" in the specs and `README.md`.
 
-## A1: pseudo-element backgrounds (2026-11-30, fieldtest-1 W4)
-axe gives up (`incomplete`, `pseudoContent`) on every text whose ancestor has a `::before`/`::after` with a
-background, even when that pseudo-element is a small bar far from the text. One field-test shop was not assessable on
-all 50 pages for this reason. Options: (a) keep `not_assessable` + note (current); (b) own check whether the
-pseudo-element's box overlaps the text and, if not, re-run axe with `ignorePseudo` for those nodes; (c) `ignorePseudo`
-everywhere (rejected: buttons drawing their background with `::before` become false alarms). Recommendation: (b),
-measured on the corpus first.
-
-## robots.txt and cart/checkout (2026-11-30, fieldtest-1 W6)
-8 of 15 reviewed shops disallow `/cart`, `/warenkorb`, `/checkout` for all bots. The crawler obeys robots.txt (C-1),
-so the cart and first checkout step — where most form-label and contrast defects of shops sit — are never checked;
-the report now says so. Options: (a) keep obeying (current, polite, legally safest); (b) load only the cart and the
-first checkout step despite `Disallow` when the shop owner starts the scan, read-only, at most 2 pages (the user asks
-for a check of their own shop, robots.txt is aimed at indexing); (c) let the user confirm ownership (e.g. a meta tag)
-and then ignore robots.txt. Recommendation: (c) later, (a) until then.
+## W7: decisions after field test 1 (decided 2026-11-30)
+All nine questions were decided as recommended: D1 viewport 1280×900 (C-9), D2 obey robots.txt now, owner check later
+(C-10), D3 French next + R1 scope (01-legal-scope), D4 A1 pseudo-element overlap (A1 logic 4, A1-6), D5 Escape before
+trap (A5-10), D6 weak-focus hint (A5-12), D7 new rule A7, D8 R2 5/6 → not_assessable (R2-10), D9 notes (C-6g, A1
+logotypes, A6 helper documents). Decision list: Claude Docs "W7 – Decisions needed after field test 1".

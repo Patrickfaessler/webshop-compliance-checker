@@ -33,6 +33,14 @@ keyboard probe) only when it has settled:
 
 The capture for the visual report uses the same rule, so screenshots show what the rules saw. Code: `crawler/settle.go`.
 
+## Viewport (C-9, W7 D1, decided 2026-11-30, not yet implemented)
+
+Every tab that crawls, runs axe-core or the keyboard probe uses a **1280×900** viewport (device scale 1), the same as the
+report screenshots (RP-1). Before, the crawl tab set none and headless Chromium rendered at 800×600, so a finding could
+describe the tablet layout while its screenshot showed the desktop layout. The change shifts the results of every rule:
+corpus, test shops and the field-test baseline are re-run in the same change. A mobile pass (390 px) is a separate, later
+option.
+
 ## Page selection (C-2)
 
 1. Start page.
@@ -54,6 +62,15 @@ redirects (`RequestedURL`), so rules can match a link to the page it led to.
 
 - Test shop: add a test product, fill test data, advance to the last step, record the order button label, **stop before submit**.
 - Third-party shop: never fill or submit forms; if the cart/checkout needs input, rule R6 is `not_assessable`.
+
+## Cart and checkout behind robots.txt (C-10, W7 D2, decided 2026-11-30)
+
+- **C-10a (now; report note since W6, PR #27):** robots.txt is obeyed for cart and checkout like for every page (C-1). When the cart or checkout is
+  disallowed, the report says so: `Warenkorb und Kasse wurden nicht geprüft: Die robots.txt des Shops verbietet Bots den
+  Zugriff.` (field test 1: 8 of 15 shops).
+- **C-10b (later, not specified in detail yet):** after the shop owner proves ownership for this scan (a one-time token
+  served by the shop as `<meta name="wcc-verify">` or `/.well-known/wcc-verify.txt`; no account, ADR-1), the crawler may
+  load the cart and the first checkout step despite `Disallow`, read-only, at most 2 pages, never submitting a form (C-3).
 
 ## Parallel probes per page (C-5, idea 2026-11-28; postponed after measurement)
 
@@ -108,6 +125,10 @@ Any public URL can be scanned, not only WooCommerce. The crawler must fail **hon
   domain (scan that host), else stop with a German message naming the target.
 - **C-6f Shop system detection** (WooCommerce, Shopify, Shopware, Magento, JTL, Wix, …) by signatures, recorded in the
   scan and report (used by C-2, FX-3, T-4).
+
+- **C-6g Shop outside the EU** (W7 D9, decided 2026-11-30, not yet implemented). When no crawled page shows an EU
+  language, a price in EUR or another EU currency, or shipping to an EU country, the report adds the note `Der Shop
+  richtet sich nicht erkennbar an Kunden in der EU. Die Rechtsregeln folgen EU-Recht.` No rule state changes (ADR-2).
 
 ## Findings from the first field test run (C-7, 2026-11-28)
 
@@ -219,3 +240,4 @@ Banner not found → R3/R4 `not_assessable` unless trackers load in `no_interact
 - **C-RL-PROXY:** behind a reverse proxy, `TRUSTED_PROXIES` (comma-separated CIDRs) names the proxy addresses. Only for a request whose connecting address is in that list, the client IP is the **last** entry of `X-Forwarded-For` (the one the proxy itself appended; earlier entries are client-controlled). Otherwise `X-Forwarded-For` is ignored. Empty = never trust it.
 - Global cap on running scans; excess scans are queued and show the queue position.
 - Optional proof-of-work or CAPTCHA token on `POST /scans` if abuse appears (decision deferred).
+

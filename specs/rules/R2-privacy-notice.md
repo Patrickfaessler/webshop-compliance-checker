@@ -28,11 +28,15 @@ Deterministic version (2026-11-21); the AI fallback is not built yet (→ `not_a
 ## Result mapping
 | Situation | State |
 | --- | --- |
-| page reachable and ≥ 5 of 6 section markers | passed, note `Nur geprüft, ob die Abschnitte vorhanden sind, nicht ob der Inhalt stimmt.`; with 5 of 6 the note adds `Nicht gefunden: <Abschnitt>.` (W6) |
+| page reachable and 6 of 6 section markers | passed, note `Nur geprüft, ob die Abschnitte vorhanden sind, nicht ob der Inhalt stimmt.` |
+| page reachable and 5 of 6 section markers | not_assessable, note `Ein Pflichtabschnitt wurde nicht gefunden: <Abschnitt>. Bitte selbst prüfen – er kann anders benannt sein.` (R2-10) |
 | no link | failed (`no-privacy-page`) |
 | link found, page not crawled | not_assessable, note `Die Datenschutzerklärung ist verlinkt, konnte aber nicht geladen werden.` |
-| content ≤ 500 characters, or fewer than 5 markers | failed (`incomplete-sections`), the fix lists the missing sections |
+| content ≤ 500 characters, or 4 or fewer markers | failed (`incomplete-sections`), the fix lists the missing sections |
 | language not de/en | not_assessable, note `Seite bitte manuell prüfen (Sprache oder Aufbau nicht erkannt).` |
+
+Why 5 of 6 is `not_assessable` (W7 D8, decided 2026-11-30): a policy missing a topic of Art. 13 GDPR must not show
+green, and a marker our word lists missed must not produce a false "fehlt" either. Before, 5 of 6 passed.
 
 ## Finding
 Page-level: URL of the privacy page (or the start page if missing), sub-rule, fix with the missing sections.
@@ -58,3 +62,5 @@ Wer personenbezogene Daten verarbeitet, muss darüber informieren: wer verantwor
   note `Nicht gefunden: Speicherdauer.` (corpus `r2-loeschung-no-retention`).
 - R2-9: an off-site policy link plus a "Datenschutz-Einstellungen" `#` link or a blog teaser "Datenschutz im Alltag" → not_assessable, not failed; a `<div class="footer">` link beats a teaser in the main text.
 - R2-F: every finding carries a fix (origin template, non-empty German text).
+- R2-10 (W7 D8): 5 of 6 markers → `not_assessable` with the note naming the missing section; corpus
+  `r2-loeschung-no-retention` becomes `not_assessable`.
