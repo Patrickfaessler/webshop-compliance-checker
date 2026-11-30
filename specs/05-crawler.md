@@ -69,9 +69,32 @@ redirects (`RequestedURL`), so rules can match a link to the page it led to.
 - **C-10a (now; report note since W6, PR #27):** robots.txt is obeyed for cart and checkout like for every page (C-1). When the cart or checkout is
   disallowed, the report says so: `Warenkorb und Kasse wurden nicht geprüft: Die robots.txt des Shops verbietet Bots den
   Zugriff.` (field test 1: 8 of 15 shops).
-- **C-10b (later, not specified in detail yet):** after the shop owner proves ownership for this scan (a one-time token
-  served by the shop as `<meta name="wcc-verify">` or `/.well-known/wcc-verify.txt`; no account, ADR-1), the crawler may
-  load the cart and the first checkout step despite `Disallow`, read-only, at most 2 pages, never submitting a form (C-3).
+- **C-10b Owner check — specified, postponed (2026-11-30).** Lets a verified shop owner have the cart and the first
+  checkout step checked although robots.txt disallows them. Not built: the crawler never adds products (it never
+  submits forms, C-3), so it would only see the **empty** cart, and most shops redirect an empty checkout to the cart.
+  The defects missed in field test 1 sat in the full cart and the address form. Revisit only if the team allows
+  add-to-cart for verified owners (a change to C-3) or a second field test shows defects on empty carts.
+  - **C-10b-1 Token.** The start page offers `Ich bin Inhaber dieses Shops`. `POST /api/owner-tokens {url}` returns a
+    random token (128 bit, base32, prefix `wcc-`) bound to the URL's host and its `www` variant, valid 24 h. Tokens
+    live in memory only, stored hashed (ADR-1 no accounts, ADR-6 nothing stored); the same rate limits as scans (C-RL).
+  - **C-10b-2 Proof.** The owner puts the token on the shop in **either** form: `<meta name="wcc-verify"
+    content="TOKEN">` in the start page's `<head>` (read from the rendered start page), **or** a text file
+    `/.well-known/wcc-verify.txt` whose first line is the token (fetched with the SSRF-safe fetcher, ≤ 1 KiB,
+    `text/plain`, no redirect to another host). The scan request carries the token; the proof is checked once when the
+    scan starts. Comparison in constant time.
+  - **C-10b-3 Effect.** With a valid proof, URLs that `IsCartOrCheckout` matches may be loaded despite `Disallow`: at
+    most **2** pages (the cart and the first checkout step linked from it), read-only, never a form submit, never a
+    click (C-3). Every other robots.txt rule, the page limits, politeness, SSRF rules and bot-protection handling (C-6a)
+    stay unchanged. The report says `Inhaberschaft bestätigt (Meta-Tag|Datei). Warenkorb und Kasse wurden trotz
+    robots.txt geprüft.` and the C-10a note is not shown.
+  - **C-10b-4 No or wrong proof.** The scan runs as in C-10a (robots.txt obeyed) with the note `Inhaberschaft nicht
+    bestätigt: Der Code wurde weder im Meta-Tag noch in /.well-known/wcc-verify.txt gefunden.` A failed proof never
+    stops the scan.
+  - **C-10b-5 Limits.** A token proves control of the site for this check only. It is not reusable for another host,
+    not shown in reports or URLs, and is discarded after 24 h or when the scan ends, whichever is later.
+  - Acceptance when built: C-10b-A1 a test shop with the meta tag and a cart `Disallow` gets its cart page checked;
+    C-10b-A2 the same with the file; C-10b-A3 a wrong or expired token leaves robots.txt obeyed and adds the C-10b-4
+    note; C-10b-A4 no more than 2 disallowed pages are loaded; C-10b-A5 a token for host A does not work on host B.
 
 ## Parallel probes per page (C-5, idea 2026-11-28; postponed after measurement)
 
