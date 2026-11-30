@@ -245,12 +245,18 @@ const keyboardPrepareScript = `(() => {
     return (r.width === 0 && r.height === 0) || cs.visibility !== "visible" ||
       !!el.closest('[inert],[aria-hidden="true"]') || inClosedDetails(el);
   };
+  // a fully transparent colour draws nothing: "outline: 3px solid transparent" or a transparent box-shadow is no
+  // visible focus change (fieldtest-1 replay: a theme added only "box-shadow: 0 0 0 3px rgba(0,0,0,0)" on focus)
+  const clear = col => col === "transparent" || /^rgba\([^)]*,\s*0(\.0+)?\)$/.test(col) || /\/\s*0(\.0+)?\)$/.test(col);
+  const shadows = v => { if (!v || v === "none") return "none";
+    const parts = v.split(/,(?![^(]*\))/).map(s => s.trim()).filter(s => { const m = s.match(/(rgba?|hsla?|color)\([^)]*\)|transparent/); return !(m && clear(m[0])); });
+    return parts.length ? parts.join(", ") : "none"; };
   const style = el => { if (!el || el.nodeType !== 1) return "";
     const c = getComputedStyle(el);
-    const outline = (c.outlineStyle === "none" || c.outlineWidth === "0px") ? "none" : c.outlineStyle + " " + c.outlineWidth + " " + c.outlineColor;
-    const border = ["Top", "Right", "Bottom", "Left"].map(s => c["border" + s + "Style"] === "none" ? "none" :
+    const outline = (c.outlineStyle === "none" || c.outlineWidth === "0px" || clear(c.outlineColor)) ? "none" : c.outlineStyle + " " + c.outlineWidth + " " + c.outlineColor;
+    const border = ["Top", "Right", "Bottom", "Left"].map(s => (c["border" + s + "Style"] === "none" || clear(c["border" + s + "Color"])) ? "none" :
       c["border" + s + "Width"] + " " + c["border" + s + "Style"] + " " + c["border" + s + "Color"]).join(",");
-    return [outline, c.boxShadow, border, c.backgroundColor, c.textDecorationLine].join("|");
+    return [outline, shadows(c.boxShadow), border, clear(c.backgroundColor) ? "none" : c.backgroundColor, c.textDecorationLine].join("|");
   };
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   // a modal dialog open on load (e.g. cookie consent) may hold the focus: judge only inside it (Logic 6)
