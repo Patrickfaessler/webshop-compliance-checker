@@ -34,8 +34,12 @@ func cleanQuery(u *url.URL) bool {
 	return true
 }
 
+// alternate is one <link rel="alternate" hreflang> of a page: its URL and the primary language subtag of hreflang
+// ("de" for de-DE, "x" for x-default).
+type alternate struct{ URL, Lang string }
+
 // headLinks returns the canonical URL and the hreflang alternates declared in the page, resolved against pageURL.
-func headLinks(pageURL, htmlSrc string) (canonical string, alternates []string) {
+func headLinks(pageURL, htmlSrc string) (canonical string, alternates []alternate) {
 	base, err := url.Parse(pageURL)
 	if err != nil {
 		return "", nil
@@ -61,8 +65,8 @@ func headLinks(pageURL, htmlSrc string) (canonical string, alternates []string) 
 		case contains(rels, "canonical") && canonical == "":
 			canonical = u.String()
 		case contains(rels, "alternate"):
-			if _, has := domutil.Attr(n, "hreflang"); has {
-				alternates = append(alternates, u.String())
+			if hl, has := domutil.Attr(n, "hreflang"); has {
+				alternates = append(alternates, alternate{URL: u.String(), Lang: primaryLang(hl)})
 			}
 		}
 		return false
@@ -87,28 +91,59 @@ func firstSegment(u *url.URL) string {
 
 // otherLocales returns the locale path prefixes of the hreflang alternates that are not the start page's own
 // (C-7c): links under them are not followed. Alternates on other hosts or without a path prefix are ignored.
-func otherLocales(startURL string, alternates []string, same func(host string) bool) map[string]bool {
+// The start page's own prefix is the first path segment of its URL or of its canonical; a prefix whose hreflang
+// names the start page's language (<html lang>, pageLang) is also its own: a root page "/" that declares
+// hreflang="de-DE" → /de/ and canonical /de/ is the German shop, not another language (fieldtest-1 replay: the
+// whole shop was skipped).
+func otherLocales(startURL, canonical, pageLang string, alternates []alternate, same func(host string) bool) map[string]bool {
 	su, err := url.Parse(startURL)
 	if err != nil {
 		return nil
 	}
-	prefixes := map[string]bool{}
+	langs := map[string][]string{} // prefix → hreflang languages
 	for _, a := range alternates {
-		au, err := url.Parse(a)
+		au, err := url.Parse(a.URL)
 		if err != nil || !same(au.Hostname()) {
 			continue
 		}
 		if seg := firstSegment(au); seg != "" {
-			prefixes[seg] = true
+			langs[seg] = append(langs[seg], a.Lang)
 		}
 	}
-	own := firstSegment(su)
-	if !prefixes[own] {
-		own = "" // the start page lives at the root (default locale)
+	own := map[string]bool{firstSegment(su): true}
+	if cu, err := url.Parse(canonical); err == nil && canonical != "" && same(cu.Hostname()) {
+		own[firstSegment(cu)] = true
 	}
-	delete(prefixes, own)
+	pageLang = primaryLang(pageLang)
+	prefixes := map[string]bool{}
+	for seg, ls := range langs {
+		if own[seg] || (pageLang != "" && contains(ls, pageLang)) {
+			continue
+		}
+		prefixes[seg] = true
+	}
 	if len(prefixes) == 0 {
 		return nil
 	}
 	return prefixes
+}
+
+// primaryLang is the lowercase primary subtag of a language tag: "de" for "de-DE", "" for "".
+func primaryLang(tag string) string {
+	p, _, _ := strings.Cut(strings.TrimSpace(tag), "-")
+	p, _, _ = strings.Cut(p, "_")
+	return strings.ToLower(p)
+}
+
+// htmlLang is the lang attribute of the page's <html> element, "" if missing.
+func htmlLang(htmlSrc string) string {
+	lang := ""
+	domutil.Walk(domutil.Parse(htmlSrc), func(n *html.Node) bool {
+		if domutil.IsElement(n, "html") {
+			lang, _ = domutil.Attr(n, "lang")
+			return false
+		}
+		return true
+	})
+	return lang
 }

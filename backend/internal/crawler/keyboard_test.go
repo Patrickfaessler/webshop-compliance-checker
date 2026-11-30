@@ -51,6 +51,11 @@ func TestProbeKeyboard(t *testing.T) {
 		{name: "ok (A5-1)", body: `<a id="l" href="/x">Link</a> <button id="b">Kaufen</button>`},
 		{name: "no-outline (A5-2)", body: `<style>#b:focus{outline:none}</style><a id="l" href="/x">Link</a> <button id="b">Kaufen</button>`,
 			noFocusStyle: []string{"#b"}},
+		// fieldtest-1 replay: a transparent focus ring is no visible change (A5-2)
+		{name: "transparent-ring (A5-2)", body: `<style>#b{outline:none;transition:box-shadow .2s}#b:focus{outline:none;box-shadow:0 0 0 3px rgba(0,0,0,0)}
+#c:focus{outline:3px solid transparent}#d:focus{outline:none;box-shadow:0 0 0 3px #005fcc, 0 0 0 6px rgba(0,0,0,0)}</style>
+<a id="l" href="/x">Link</a> <button id="b">Kaufen</button> <button id="c">Merken</button> <button id="d">Teilen</button>`,
+			noFocusStyle: []string{"#b", "#c"}},
 		{name: "div-onclick (A5-3)", body: `<div id="d" onclick="void 0" style="cursor:pointer">Mehr</div>
 <span id="s" style="cursor:pointer">Filter</span><script>document.getElementById('s').addEventListener('click',()=>{})</script>
 <a href="/x" style="cursor:pointer"><span id="inner">im Link</span></a>`,
