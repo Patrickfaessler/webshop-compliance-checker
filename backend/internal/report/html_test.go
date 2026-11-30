@@ -293,3 +293,41 @@ func TestReportSiteNotes(t *testing.T) {
 		t.Errorf("JSON scan = %+v", got.Scan)
 	}
 }
+
+// Spec: S-5, I1 — information checks get their own block, are not in the rule table or counts, and keep the score.
+func TestReportInfoBlock(t *testing.T) {
+	sc := visualScan(t)
+	sc.RuleResults = append(sc.RuleResults, scan.RuleResult{RuleID: "I1", State: rules.Info, NoteDe: "Kein Vorbehalt.",
+		Info: &rules.InfoReport{
+			Rows:  []rules.InfoRow{{LabelDe: "KI-Training", ValueDe: "gesperrt: GPTBot", QuoteDe: "User-agent: GPTBot → Disallow: /"}},
+			Codes: []rules.InfoCode{{TitleDe: "robots.txt-Beispiel", Code: "User-agent: <GPTBot>\nDisallow: /"}},
+		}})
+	meta := map[string]rules.Meta{}
+	for k, v := range metas {
+		meta[k] = v
+	}
+	meta["I1"] = rules.Meta{ID: "I1", NameDe: "KI-Bots und Nutzungsvorbehalt (Hinweis)", Severity: rules.Notice}
+	r, err := Build(sc, meta, t0.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := r.HTML()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := string(b)
+	for _, want := range []string{"Hinweise (keine Pflicht)", "I1 KI-Bots und Nutzungsvorbehalt", "gesperrt: GPTBot", "User-agent: &lt;GPTBot&gt;"} {
+		if !strings.Contains(h, want) {
+			t.Errorf("HTML misses %q", want)
+		}
+	}
+	if strings.Contains(h, "<td>I1</td>") {
+		t.Error("I1 must not be a row of the rule table")
+	}
+	if r.RuleResults[len(r.RuleResults)-1].Info == nil {
+		t.Error("JSON report lost the info table")
+	}
+	if _, err := r.PDF(PDFOptions{}); err != nil {
+		t.Errorf("text PDF with info block: %v", err)
+	}
+}

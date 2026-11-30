@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"errors"
+	"net/url"
 
 	"compliancechecker/internal/crawler"
 	"compliancechecker/internal/fetch"
@@ -23,7 +24,7 @@ func (c CrawlSource) Pages(ctx context.Context, startURL string, kb crawler.Keyb
 	if err != nil && len(res.Pages) == 0 {
 		return Crawled{Incomplete: res.Incomplete}, err
 	}
-	return Crawled{Pages: res.Pages, Incomplete: res.Incomplete, Challenged: len(res.Challenged), Host: res.Host}, nil
+	return Crawled{Pages: res.Pages, Incomplete: res.Incomplete, Challenged: len(res.Challenged), Host: res.Host, Files: res.Files}, nil
 }
 
 // FetchSource loads only the start page over plain HTTP. No browser, so no axe-core results:
@@ -47,5 +48,15 @@ func (f FetchSource) Pages(ctx context.Context, startURL string, _ crawler.Keybo
 	if progress != nil {
 		progress(1, 1)
 	}
-	return Crawled{Pages: []rules.Page{{URL: p.FinalURL, RequestedURL: startURL, HTML: string(p.Body)}}}, nil
+	files := crawler.FetchSiteFiles(ctx, f.Client, siteBase(p.FinalURL)) // I1
+	return Crawled{Pages: []rules.Page{{URL: p.FinalURL, RequestedURL: startURL, HTML: string(p.Body)}}, Files: files}, nil
+}
+
+// siteBase is scheme://host of a URL ("" if it does not parse).
+func siteBase(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"compliancechecker/internal/crawler"
+	"compliancechecker/internal/fetch"
 	"compliancechecker/internal/rules"
 	"compliancechecker/internal/rules/a1"
 	"compliancechecker/internal/rules/a2"
@@ -23,10 +25,12 @@ import (
 	"compliancechecker/internal/rules/a4"
 	"compliancechecker/internal/rules/a5"
 	"compliancechecker/internal/rules/a6"
+	"compliancechecker/internal/rules/i1"
 	"compliancechecker/internal/rules/r1"
 	"compliancechecker/internal/rules/r2"
 	"compliancechecker/internal/rules/r5"
 	"compliancechecker/internal/scoring"
+	"compliancechecker/internal/shopsys"
 )
 
 const siteDir = "../../../testshops/site"
@@ -66,7 +70,7 @@ func TestShops(t *testing.T) {
 	srv := httptest.NewServer(http.FileServer(http.Dir(siteDir)))
 	defer srv.Close()
 
-	ruleList := []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), r1.New(), r2.New(), r5.New()}
+	ruleList := []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), r1.New(), r2.New(), r5.New(), i1.New()}
 	dirs, _ := filepath.Glob(filepath.Join(siteDir, "*", "expected.json"))
 	if len(dirs) == 0 {
 		t.Fatal("no shops found")
@@ -86,7 +90,7 @@ func TestShops(t *testing.T) {
 			c := &crawler.Crawler{Validate: allowLoopback}
 			opt := crawler.DefaultOptions()
 			opt.MinInterval = 50 * time.Millisecond
-			res, err := c.Crawl(ctx, srv.URL+"/"+exp.StartPath, opt, nil, nil)
+			res, err := c.Crawl(ctx, srv.URL+"/"+exp.StartPath, opt, httpGetter{}, nil)
 			if err != nil {
 				t.Fatalf("crawl: %v", err)
 			}
@@ -111,7 +115,9 @@ func TestShops(t *testing.T) {
 			var outcomes []scoring.Outcome
 			for _, r := range ruleList {
 				m := r.Meta()
-				result, err := r.Check(ctx, rules.Input{Pages: res.Pages})
+				site := shopsys.Detect(res.Pages) // as the worker does (C-6d, I1)
+				site.Files = res.Files
+				result, err := r.Check(ctx, rules.Input{Pages: res.Pages, Site: &site})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -172,4 +178,22 @@ func TestShopKeyboardModes(t *testing.T) {
 			}
 		}
 	}
+}
+
+// httpGetter fetches robots.txt and the other site files from the local test server (crawler.Getter, no SSRF
+// filter: the test only talks to its own httptest server).
+type httpGetter struct{}
+
+func (httpGetter) Get(ctx context.Context, raw string) (fetch.Page, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
+	if err != nil {
+		return fetch.Page{}, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fetch.Page{}, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	return fetch.Page{FinalURL: raw, Status: resp.StatusCode, Body: body}, err
 }

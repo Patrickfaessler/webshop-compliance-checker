@@ -147,8 +147,9 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 	defer tcancel()
 
 	var (
-		mu     sync.Mutex
-		status int
+		mu      sync.Mutex
+		status  int
+		headers map[string]string // I1-3, I1-4
 	)
 	// The listener runs inside the tab's message loop: it must be quick and must not run commands itself.
 	if err := chromedp.Listen(tctx, func(ev any) {
@@ -160,6 +161,7 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 				mu.Lock()
 				if status == 0 {
 					status = int(e.Response.Status)
+					headers = pickHeaders(e.Response.Headers)
 				}
 				mu.Unlock()
 			}
@@ -221,7 +223,7 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 		pageURL = displayURL
 	}
 	mu.Lock()
-	st := status
+	st, hdr := status, headers
 	mu.Unlock()
 
 	// A5: the keyboard probe runs last, so it cannot change what the other rules see, and with its own
@@ -243,7 +245,7 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 	}
 	return Rendered{
 		Page: rules.Page{URL: pageURL, HTML: docHTML, Axe: report, Keyboard: kb,
-			Empty: sig.TextLen < MinTextLen, Overlay: sig.Overlay},
+			Empty: sig.TextLen < MinTextLen, Overlay: sig.Overlay, Headers: hdr},
 		Links:    links,
 		Status:   st,
 		FinalURL: finalURL,

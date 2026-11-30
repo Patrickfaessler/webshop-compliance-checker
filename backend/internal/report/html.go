@@ -35,6 +35,7 @@ type htmlView struct {
 	Counts                                                    []countView
 	Disclaimer                                                string
 	Rules                                                     []ruleView
+	Infos                                                     []infoView // S-5
 	Sections                                                  []sectionView
 	FindingCount                                              int
 	CropsOmitted                                              bool
@@ -43,6 +44,13 @@ type htmlView struct {
 type countView struct {
 	LabelDe string
 	N       int
+}
+
+// infoView is an information check in the block "Hinweise (keine Pflicht)" (S-5).
+type infoView struct {
+	ID, NameDe, NoteDe string
+	Rows               []InfoRow
+	Codes              []InfoCode
 }
 
 type ruleView struct {
@@ -107,8 +115,14 @@ func (r Report) HTML() ([]byte, error) {
 	counts := map[string]int{}
 	names := map[string]string{}
 	for _, rr := range r.RuleResults {
-		counts[rr.State]++
 		names[rr.RuleID] = rr.NameDe
+		if rr.State == "info" { // S-5: own block, not in the table or the counts
+			if rr.Info != nil {
+				v.Infos = append(v.Infos, infoView{ID: rr.RuleID, NameDe: rr.NameDe, NoteDe: rr.NoteDe, Rows: rr.Info.Rows, Codes: rr.Info.Codes})
+			}
+			continue
+		}
+		counts[rr.State]++
 		pages := ""
 		if rr.State == "failed" {
 			pages = fmt.Sprint(rr.PagesAffected)

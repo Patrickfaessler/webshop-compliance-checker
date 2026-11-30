@@ -127,11 +127,12 @@ type scanStatus struct {
 }
 
 type ruleResultJSON struct {
-	RuleID        string `json:"ruleId"`
-	State         string `json:"state"`
-	DecidedBy     string `json:"decidedBy"`
-	PagesAffected int    `json:"pagesAffected"`
-	NoteDe        string `json:"noteDe,omitempty"` // A5-7
+	RuleID        string       `json:"ruleId"`
+	State         string       `json:"state"`
+	DecidedBy     string       `json:"decidedBy"`
+	PagesAffected int          `json:"pagesAffected"`
+	NoteDe        string       `json:"noteDe,omitempty"` // A5-7
+	Info          *report.Info `json:"info,omitempty"`   // information checks (S-5, I1)
 }
 
 type findingJSON struct {
@@ -284,7 +285,7 @@ func (s *Server) getFindings(w http.ResponseWriter, r *http.Request) {
 	for _, rr := range sc.RuleResults {
 		out.RuleResults = append(out.RuleResults, ruleResultJSON{
 			RuleID: rr.RuleID, State: string(rr.State), DecidedBy: string(rr.DecidedBy), PagesAffected: rr.PagesAffected,
-			NoteDe: rr.NoteDe,
+			NoteDe: rr.NoteDe, Info: report.ToInfo(rr.Info),
 		})
 	}
 	for _, f := range sc.Findings {

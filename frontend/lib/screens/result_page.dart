@@ -221,7 +221,11 @@ class _ResultPageState extends State<ResultPage> {
         if (f.ruleResults.isEmpty)
           const Text(
               'Für die gewählten Bereiche wurden noch keine Regeln ausgeführt.'),
-        for (final r in f.ruleResults) _RuleTile(result: r),
+        for (final r in f.ruleResults.where((r) => r.state != 'info'))
+          _RuleTile(result: r),
+        // S-5: information checks in their own block, not scored
+        for (final r in f.ruleResults.where((r) => r.state == 'info'))
+          _InfoBlock(result: r),
         const SizedBox(height: 24),
         Text('Gefundene Probleme (${f.findings.length})',
             style: theme.textTheme.titleLarge),
@@ -234,6 +238,96 @@ class _ResultPageState extends State<ResultPage> {
       const SizedBox(height: 32),
       Text(s.disclaimerDe ?? disclaimerDe, style: theme.textTheme.bodySmall),
     ];
+  }
+}
+
+/// An information check (S-5, I1): summary, table and copyable examples. Never part of the score.
+class _InfoBlock extends StatelessWidget {
+  const _InfoBlock({required this.result});
+
+  final RuleResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final info = result.info;
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Hinweise (keine Pflicht)', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text('${result.ruleId} ${ruleNameDe(result.ruleId)}',
+              style: theme.textTheme.titleMedium),
+          if (result.noteDe != null) ...[
+            const SizedBox(height: 4),
+            Text(result.noteDe!,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+          ],
+          if (info != null) ...[
+            for (final row in info.rows)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${row.labelDe}: ${row.valueDe}'),
+                    if (row.quoteDe != null && row.quoteDe!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12, top: 2),
+                        child: SelectableText(row.quoteDe!,
+                            style: const TextStyle(fontFamily: 'monospace')),
+                      ),
+                  ],
+                ),
+              ),
+            for (final c in info.codes) _InfoCodeCard(code: c),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoCodeCard extends StatelessWidget {
+  const _InfoCodeCard({required this.code});
+
+  final InfoCode code;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(code.titleDe, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 6),
+            SelectableText(code.code,
+                style: const TextStyle(fontFamily: 'monospace')),
+            if (code.noteDe != null) ...[
+              const SizedBox(height: 6),
+              Text(code.noteDe!),
+            ],
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: code.code));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Beispiel kopiert.')));
+                }
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('Beispiel kopieren'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

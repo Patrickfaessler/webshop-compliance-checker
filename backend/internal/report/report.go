@@ -81,6 +81,40 @@ type RuleResult struct {
 	DecidedBy     string `json:"decidedBy"`
 	PagesAffected int    `json:"pagesAffected"`
 	NoteDe        string `json:"noteDe,omitempty"` // A5-7
+	Info          *Info  `json:"info,omitempty"`   // information checks (S-5, I1)
+}
+
+// Info is the table and the copyable examples of an information check (S-5).
+type Info struct {
+	Rows  []InfoRow  `json:"rows"`
+	Codes []InfoCode `json:"codes"`
+}
+
+type InfoRow struct {
+	LabelDe string `json:"labelDe"`
+	ValueDe string `json:"valueDe"`
+	QuoteDe string `json:"quoteDe,omitempty"`
+}
+
+type InfoCode struct {
+	TitleDe string `json:"titleDe"`
+	Code    string `json:"code"`
+	NoteDe  string `json:"noteDe,omitempty"`
+}
+
+// ToInfo converts a rule's information report for JSON (report and API); nil stays nil.
+func ToInfo(in *rules.InfoReport) *Info {
+	if in == nil {
+		return nil
+	}
+	out := &Info{Rows: []InfoRow{}, Codes: []InfoCode{}}
+	for _, r := range in.Rows {
+		out.Rows = append(out.Rows, InfoRow{LabelDe: r.LabelDe, ValueDe: r.ValueDe, QuoteDe: r.QuoteDe})
+	}
+	for _, c := range in.Codes {
+		out.Codes = append(out.Codes, InfoCode{TitleDe: c.TitleDe, Code: c.Code, NoteDe: c.NoteDe})
+	}
+	return out
 }
 
 type Finding struct {
@@ -137,7 +171,7 @@ func Build(sc scan.Scan, metas map[string]rules.Meta, now time.Time) (Report, er
 		}
 		r.RuleResults = append(r.RuleResults, RuleResult{
 			RuleID: rr.RuleID, NameDe: name, Severity: string(m.Severity), State: string(rr.State),
-			DecidedBy: string(rr.DecidedBy), PagesAffected: rr.PagesAffected, NoteDe: rr.NoteDe,
+			DecidedBy: string(rr.DecidedBy), PagesAffected: rr.PagesAffected, NoteDe: rr.NoteDe, Info: ToInfo(rr.Info),
 		})
 	}
 	for _, f := range sc.Findings {

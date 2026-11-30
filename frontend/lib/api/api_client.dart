@@ -72,15 +72,19 @@ class RuleResult {
       required this.state,
       required this.decidedBy,
       required this.pagesAffected,
-      this.noteDe});
+      this.noteDe,
+      this.info});
 
   final String ruleId;
-  final String state; // passed | failed | not_applicable | not_assessable
+  final String state; // passed | failed | not_applicable | not_assessable | info
   final String decidedBy;
   final int pagesAffected;
 
   /// German note on the result, e.g. A5 limit reached (A5-7).
   final String? noteDe;
+
+  /// Table and examples of an information check (S-5, I1); null for other rules.
+  final InfoReport? info;
 
   factory RuleResult.fromJson(Map<String, dynamic> j) => RuleResult(
         ruleId: j['ruleId'] as String,
@@ -88,7 +92,49 @@ class RuleResult {
         decidedBy: (j['decidedBy'] as String?) ?? '',
         pagesAffected: (j['pagesAffected'] as num?)?.toInt() ?? 0,
         noteDe: j['noteDe'] as String?,
+        info: j['info'] == null
+            ? null
+            : InfoReport.fromJson(j['info'] as Map<String, dynamic>),
       );
+}
+
+/// What an information check reports (S-5): rows and copyable examples.
+class InfoReport {
+  const InfoReport({this.rows = const [], this.codes = const []});
+
+  final List<InfoRow> rows;
+  final List<InfoCode> codes;
+
+  factory InfoReport.fromJson(Map<String, dynamic> j) => InfoReport(
+        rows: [
+          for (final r in (j['rows'] as List?) ?? const [])
+            InfoRow(
+                labelDe: r['labelDe'] as String,
+                valueDe: r['valueDe'] as String,
+                quoteDe: r['quoteDe'] as String?),
+        ],
+        codes: [
+          for (final c in (j['codes'] as List?) ?? const [])
+            InfoCode(
+                titleDe: c['titleDe'] as String,
+                code: c['code'] as String,
+                noteDe: c['noteDe'] as String?),
+        ],
+      );
+}
+
+class InfoRow {
+  const InfoRow({required this.labelDe, required this.valueDe, this.quoteDe});
+  final String labelDe;
+  final String valueDe;
+  final String? quoteDe;
+}
+
+class InfoCode {
+  const InfoCode({required this.titleDe, required this.code, this.noteDe});
+  final String titleDe;
+  final String code;
+  final String? noteDe;
 }
 
 /// A suggested fix (F8, D-3); [origin] is `template` or `ai`.

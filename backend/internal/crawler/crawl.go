@@ -41,6 +41,7 @@ type Result struct {
 	Skipped    []string // URLs skipped because of robots.txt
 	Challenged []string // URLs that returned a bot-protection page (C-6a), not checked
 	Host       string   // host scanned when the start page redirected within the same site (C-6e); "" = start host
+	Files      rules.SiteFiles
 }
 
 // priorityWords make a link important for the legal rules (C-2): they are visited first.
@@ -118,10 +119,9 @@ func (c *Crawler) Crawl(ctx context.Context, startURL string, opt Options, robot
 		}}
 
 	var robots *Robots
-	if robotsClient != nil {
-		if p, err := robotsClient.Get(ctx, su.Scheme+"://"+su.Host+"/robots.txt"); err == nil && p.Status == 200 {
-			robots = ParseRobots(string(p.Body), fetch.BotToken) // C-BOT: our group, else *
-		}
+	files := FetchSiteFiles(ctx, robotsClient, su.Scheme+"://"+su.Host) // C-1 robots.txt, I1 TDMRep + llms.txt
+	if files.RobotsStatus == 200 {
+		robots = ParseRobots(files.RobotsTxt, fetch.BotToken) // C-BOT: our group, else *
 	}
 
 	sess, err := c.Open(ctx)
@@ -138,7 +138,7 @@ func (c *Crawler) Crawl(ctx context.Context, startURL string, opt Options, robot
 	seen := map[string]bool{pageKey(startURL): true}
 	hi = append(hi, item{startURL, 0})
 
-	var res Result
+	res := Result{Files: files}
 	var last time.Time
 	startDone := false // the first page decides about blocking and redirects (C-6a, C-6e, C-BOT)
 	for (len(hi) > 0 || len(lo) > 0) && len(res.Pages) < opt.MaxPages {

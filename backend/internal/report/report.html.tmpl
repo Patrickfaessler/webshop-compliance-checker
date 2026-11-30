@@ -138,6 +138,21 @@ footer { margin-top: 40px; }
   {{else}}<p>Für die gewählten Bereiche wurden keine Regeln ausgeführt.</p>{{end}}
 </section>
 
+{{if .Infos}}<section aria-labelledby="hinweise">
+  <h2 id="hinweise">Hinweise (keine Pflicht)</h2>
+  {{range .Infos}}<div class="info">
+    <h3>{{.ID}} {{.NameDe}}</h3>
+    <p><strong>{{.NoteDe}}</strong></p>
+    <table>
+      <tbody>
+      {{range .Rows}}<tr><th scope="row">{{.LabelDe}}</th><td>{{.ValueDe}}{{if .QuoteDe}}<pre>{{.QuoteDe}}</pre>{{end}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{range .Codes}}<h4>{{.TitleDe}}</h4><pre><code>{{.Code}}</code></pre>{{if .NoteDe}}<p class="note">{{.NoteDe}}</p>{{end}}{{end}}
+  </div>{{end}}
+</section>{{end}}
+
 <section aria-labelledby="probleme">
   <h2 id="probleme">Gefundene Probleme ({{.FindingCount}})</h2>
   {{if .Sections}}

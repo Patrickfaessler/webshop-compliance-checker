@@ -21,6 +21,7 @@ const ruleNamesDe = <String, String>{
   'R5': 'AGB und Widerrufsinformation vorhanden',
   'R6': 'Bestellbutton nennt Zahlungspflicht',
   'R7': 'Widerrufsfunktion',
+  'I1': 'KI-Bots und Nutzungsvorbehalt (Hinweis)',
 };
 
 String ruleNameDe(String id) => ruleNamesDe[id] ?? id;
@@ -30,6 +31,7 @@ String stateLabelDe(String state) => switch (state) {
       'failed' => 'Nicht bestanden',
       'not_applicable' => 'Nicht anwendbar',
       'not_assessable' => 'Nicht automatisch beurteilbar',
+      'info' => 'Hinweis (keine Pflicht)',
       _ => state,
     };
 
