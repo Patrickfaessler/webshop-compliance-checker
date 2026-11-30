@@ -78,11 +78,37 @@ func TestProbeKeyboard(t *testing.T) {
 		{name: "consent-modal", body: `<a id="l" href="/x">Start</a> <a href="/y">Shop</a>
 <div id="dlg" role="dialog" aria-modal="true" aria-label="Cookies"><button id="ok">Akzeptieren</button> <button id="no">Ablehnen</button></div>
 <script>const d=document.getElementById('dlg'); document.addEventListener('focusin', e => { if (!d.contains(e.target)) document.getElementById('ok').focus(); }); document.getElementById('ok').focus();</script>`},
+		// fieldtest-1 W2: focus falls back to <body> mid-page when the focused element is re-rendered; the rest of the
+		// page is still judged (Logic 2)
+		{name: "focus-lost-midpage", body: `<a id="l" href="/x">Start</a> <span id="ban"><a id="s" href="/a1">Angebot</a></span> <a id="f" href="/impressum">Impressum</a>
+<script>document.getElementById('s').addEventListener('focus', () => { const n = document.createElement('a'); n.href = '/a2'; n.id = 'n'; n.textContent = 'Angebot'; document.getElementById('ban').replaceChildren(n); });</script>`},
+		// a link that drops its own focus cannot be operated: still unreachable
+		{name: "blur-on-focus", body: `<a id="l" href="/x">Start</a> <a id="deal" href="/d">Angebot</a> <a id="f" href="/impressum">Impressum</a>
+<script>document.getElementById('deal').addEventListener('focus', function () { this.blur(); });</script>`,
+			unreachable: []string{"#deal"}},
+		// a wrapper with role=menuitem counts as reached when the link inside it is focused
+		{name: "menuitem-wrapper", body: `<ul role="menu"><li role="menuitem"><a href="/a">A</a></li><li role="menuitem"><a href="/b">B</a></li></ul>`},
+		// a modal consent dialog in an open shadow root may hold the focus (Logic 6)
+		{name: "shadow-modal", body: `<a id="l" href="/x">Start</a> <aside id="cmp"></aside>
+<script>const r = document.getElementById('cmp').attachShadow({mode: 'open'});
+r.innerHTML = '<div role="dialog" aria-modal="true" aria-label="Cookies"><button id="no">Ablehnen</button> <button id="ok">Akzeptieren</button></div>';
+const no = r.getElementById('no'), ok = r.getElementById('ok');
+r.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); (r.activeElement === no ? ok : no).focus(); } });
+no.focus();</script>`},
+		// a carousel that takes a slide out of the tab order during the walk: judged on the state at the end
+		{name: "rotating-slide", body: `<a id="l" href="/x">Start</a> <a id="t" href="/y">Trigger</a>
+<div id="s1"><a id="p1" href="/p1">Eins</a></div><div id="s2" aria-hidden="true"><a id="p2" href="/p2" tabindex="-1">Zwei</a></div>
+<script>document.getElementById('t').addEventListener('focus', () => { document.getElementById('s1').setAttribute('aria-hidden', 'true'); document.getElementById('p1').tabIndex = -1;
+document.getElementById('s2').removeAttribute('aria-hidden'); document.getElementById('p2').removeAttribute('tabindex'); });</script>`},
 		{name: "radio-group", body: `<form><input type="radio" id="r1" name="pay" value="a" aria-label="Karte"> <input type="radio" id="r2" name="pay" value="b" aria-label="Rechnung"> <button id="b">Weiter</button></form>`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			k := probeHTML(t, s, kbPage(tt.body), KeyboardOptions{}).Keyboard
+			// Logic 6: the consent rows hold the focus in a dialog open on load; no other row does
+			if wantModal := strings.HasSuffix(tt.name, "-modal"); k.ModalOnly != wantModal {
+				t.Errorf("ModalOnly = %v, want %v", k.ModalOnly, wantModal)
+			}
 			if got := sels(k.NoFocusStyle); !slices.Equal(got, tt.noFocusStyle) && !(len(got) == 0 && len(tt.noFocusStyle) == 0) {
 				t.Errorf("NoFocusStyle = %v, want %v", got, tt.noFocusStyle)
 			}
@@ -113,6 +139,19 @@ func TestProbeKeyboard(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Spec: A5 Logic 2 (fieldtest-1 W2) — when focus keeps falling back to <body> before the end of the page, the loop
+// is not completed and unreachable is not judged.
+func TestProbeKeyboardRepeatedFocusLoss(t *testing.T) {
+	s := openOrSkip(t, &Crawler{Validate: allowLoopback})
+	body := `<a id="l" href="/x">Start</a> <span class="b"><a class="r" href="/1">1</a></span> <span class="b"><a class="r" href="/2">2</a></span>
+<span class="b"><a class="r" href="/3">3</a></span> <span class="b"><a class="r" href="/4">4</a></span> <a id="f" href="/impressum">Impressum</a> <span id="u" role="button">nie</span>
+<script>document.querySelectorAll('.r').forEach(a => a.addEventListener('focus', () => a.remove()));</script>`
+	k := probeHTML(t, s, kbPage(body), KeyboardOptions{}).Keyboard
+	if k.Completed || len(k.Unreachable) != 0 {
+		t.Errorf("Completed = %v, Unreachable = %v; want not completed and no unreachable", k.Completed, sels(k.Unreachable))
 	}
 }
 

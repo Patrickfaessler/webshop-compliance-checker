@@ -2,6 +2,7 @@ package a5
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"compliancechecker/internal/rules"
@@ -89,5 +90,25 @@ func TestTimeoutNoteNamesPressesMade(t *testing.T) {
 	}
 	if want := "Erreichbarkeit nur für die ersten 120 Bedienelemente geprüft (Limit erreicht auf 1 von 1 geprüften Seiten)."; r.NoteDe != want {
 		t.Errorf("note = %q, want %q", r.NoteDe, want)
+	}
+}
+
+// Spec: A5 Logic 6, A5-11 (fieldtest-1 replay) — a dialog open on load that holds the focus is judged alone; when
+// every probed page was like that, the pages themselves were not judged: not_assessable with a note, never passed.
+func TestModalOnly(t *testing.T) {
+	modal := func() *rules.KeyboardReport { k := done(); k.ModalOnly = true; return k }
+	r := check(t, rules.Page{URL: "a", Keyboard: modal()}, rules.Page{URL: "b", Keyboard: modal()})
+	if r.State != rules.NotAssessable || !strings.Contains(r.NoteDe, "auf 2 von 2 geprüften Seiten") {
+		t.Errorf("all modal-only: %+v", r)
+	}
+	r = check(t, rules.Page{URL: "a", Keyboard: modal()}, rules.Page{URL: "b", Keyboard: done()})
+	if r.State != rules.Passed || !strings.Contains(r.NoteDe, "auf 1 von 2 geprüften Seiten") {
+		t.Errorf("one modal-only page: %+v", r)
+	}
+	k := modal()
+	k.NoFocusStyle = []rules.KeyboardNode{{Selector: "#ok", Snippet: `<button id="ok">`}}
+	r = check(t, rules.Page{URL: "a", Keyboard: k})
+	if r.State != rules.Failed || !strings.Contains(r.NoteDe, "Cookie-Banner") {
+		t.Errorf("finding inside the dialog: %+v", r)
 	}
 }

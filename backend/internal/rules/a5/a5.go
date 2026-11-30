@@ -5,6 +5,7 @@ package a5
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"compliancechecker/internal/rules"
 )
@@ -25,13 +26,16 @@ func (Rule) Meta() rules.Meta {
 // limit reached somewhere without findings → passed with a note (A5-7).
 func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 	var findings []rules.Finding
-	probed, capped, presses := 0, 0, 0
+	probed, capped, presses, modalOnly := 0, 0, 0, 0
 	for _, p := range in.Pages {
 		k := p.Keyboard
 		if k == nil {
 			continue
 		}
 		probed++
+		if k.ModalOnly {
+			modalOnly++
+		}
 		if !k.Completed && len(k.Traps) == 0 {
 			capped++
 			presses = max(presses, k.Presses) // = the limit, or fewer when the probe ran out of time (A5-9)
@@ -45,18 +49,31 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 			}
 		}
 	}
+	// Logic 6: a dialog open on load (usually the cookie consent) held the focus, so only the dialog was judged
+	var notes []string
+	if modalOnly > 0 {
+		notes = append(notes, fmt.Sprintf(noteModal, modalOnly, probed))
+	}
+	if capped > 0 {
+		notes = append(notes, fmt.Sprintf(
+			"Erreichbarkeit nur für die ersten %d Bedienelemente geprüft (Limit erreicht auf %d von %d geprüften Seiten).",
+			presses, capped, probed))
+	}
+	note := strings.Join(notes, " ")
 	switch {
 	case len(findings) > 0:
-		return rules.Result{State: rules.Failed, DecidedBy: rules.DecidedStructural, Findings: findings}, nil
+		return rules.Result{State: rules.Failed, DecidedBy: rules.DecidedStructural, Findings: findings, NoteDe: note}, nil
 	case probed == 0:
 		return rules.Result{State: rules.NotAssessable, DecidedBy: rules.DecidedStructural}, nil
-	case capped > 0:
-		return rules.Result{State: rules.Passed, DecidedBy: rules.DecidedStructural, NoteDe: fmt.Sprintf(
-			"Erreichbarkeit nur für die ersten %d Bedienelemente geprüft (Limit erreicht auf %d von %d geprüften Seiten).",
-			presses, capped, probed)}, nil
+	case modalOnly == probed:
+		// nothing of the pages themselves was judged: never "passed" (fieldtest-1 replay)
+		return rules.Result{State: rules.NotAssessable, DecidedBy: rules.DecidedStructural, NoteDe: note}, nil
 	}
-	return rules.Result{State: rules.Passed, DecidedBy: rules.DecidedStructural}, nil
+	return rules.Result{State: rules.Passed, DecidedBy: rules.DecidedStructural, NoteDe: note}, nil
 }
+
+// noteModal: count of modal-only pages, count of probed pages.
+const noteModal = "Ein Dialog (meist der Cookie-Banner) hielt beim Laden den Tastaturfokus auf %d von %d geprüften Seiten. Dort wurde nur dieser Dialog geprüft, nicht die Seite dahinter – bitte nach dem Schließen des Banners selbst prüfen."
 
 // fixFor is the A5 fix per sub-rule (spec A5 "Fix templates").
 func fixFor(sub, selector string) *rules.Fix {

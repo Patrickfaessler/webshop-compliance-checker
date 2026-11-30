@@ -37,7 +37,10 @@ submitted, `05-crawler.md`).
    `aria-hidden="true"` ancestor, or inside a closed `<details>` (initial state only, see 5). For each candidate and
    its parent, record the unfocused style: outline, box-shadow, border, background-color, text-decoration-line.
 2. Start at the top of the document (the focus a page set itself, e.g. `autofocus`, is removed first). Press Tab up
-   to N times; after each press read the focused element.
+   to N times; after each press read the focused element. When focus falls back to `<body>` while unreached
+   candidates still follow the last focused element in document order (the focused element was removed or a script
+   moved focus), the walk goes on: the next Tab continues from there. After more than **2** such early falls the
+   loop counts as not completed (fieldtest-1 W2).
 3. Violations (sub-rules):
    - `no-focus-style`: the style of the focused element **and** of its parent is equal to the unfocused style
      (so a `:focus-within` frame on a wrapper counts as visible).
@@ -51,14 +54,17 @@ submitted, `05-crawler.md`).
      method (WCAG 2.1.2). Only if focus still cannot leave is `keyboard-trap` reported. The probe never clicks close
      buttons.
    - `unreachable`: a candidate that was never focused, judged **only when the loop completed** (focus left the
-     document after the last element before the limit).
+     document after the last element before the limit). Judged on the state **at the end of the walk**: a candidate
+     that is by then hidden, disabled or `tabindex="-1"` (e.g. a carousel slide taken out of the tab order) or removed
+     is dropped, and a candidate counts as reached when a focused element is inside it (`li[role=menuitem]` around
+     a link).
    - `not-focusable`: a `div`/`span` with `cursor:pointer` and an inline `onclick` or a `click`, `mousedown` or
      `pointerdown` listener (`DOMDebugger.getEventListeners`, at most 100 checked per page), without a role and
      without `tabindex`.
 4. At most **20 findings per sub-rule and page**.
 5. Menus and modals that need hover or click to open are tested only in their initial state.
 6. A modal dialog that is open on load (visible `[aria-modal="true"]` or modal `<dialog open>`, e.g. a cookie
-   consent) may hold the focus (WCAG 2.1.2 allows this while it has a way out). The candidates are then only the
+   consent; also inside open shadow roots, where consent tools often render) may hold the focus (WCAG 2.1.2 allows this while it has a way out). The candidates are then only the
    elements inside the dialog; the page behind it is not judged for `unreachable`.
 7. Weak focus indicator, hint only (A5-12, W7 D6, decided 2026-11-30, not yet implemented). A focused element
    whose look changes passes 2.4.7 as before. When the change is only a colour change of border, outline or
@@ -72,6 +78,11 @@ submitted, `05-crawler.md`).
 
 - any finding on a probed page → `failed`;
 - no page probed (no browser, or the probe failed everywhere) → `not_assessable`;
+- every probed page was judged only inside a dialog open on load (Logic 6), no finding → `not_assessable` with the
+  note `Ein Dialog (meist der Cookie-Banner) hielt beim Laden den Tastaturfokus auf {k} von {n} geprüften Seiten. Dort
+  wurde nur dieser Dialog geprüft, nicht die Seite dahinter – bitte nach dem Schließen des Banners selbst prüfen.`
+  (A5-11, fieldtest-1 replay: a shop with 13 real focus defects behind a consent banner showed `passed`); on some
+  pages only → the state below plus that note;
 - every probed page's loop completed → `passed`;
 - otherwise (limit reached on a page, no finding) → `passed` with the note
   `Erreichbarkeit nur für die ersten {N} Bedienelemente geprüft (Limit erreicht auf {k} von {n} geprüften Seiten).`
@@ -101,6 +112,7 @@ Nicht jeder kann eine Maus benutzen. Alle Bedienelemente müssen mit der Tab-Tas
   (30 s) runs out during the Tab loop, the presses so far count like a reached limit (A5-7, the note names the
   presses actually made).
 - A5-F: every finding carries a fix (origin `template`, non-empty German text); the selector goes into the CSS code unchanged (CSS, not HTML).
+- A5-11: a page whose consent dialog (`aria-modal`, also in a shadow root) holds the focus on load and has no defect → `not_assessable` with the dialog note, never `passed` (corpus `a5-shadow-consent-modal`).
 - A5-10 (W7 D5): a search layer that holds focus and closes on Escape passes; the same layer without an Escape
   handler fails with `keyboard-trap`.
 - A5-12 (W7 D6): a focus change from border `#ccc` to `#bbb` passes with the weak-focus hint; a change to a 2 px
