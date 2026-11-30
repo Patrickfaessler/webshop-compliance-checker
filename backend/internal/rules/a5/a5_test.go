@@ -112,3 +112,23 @@ func TestModalOnly(t *testing.T) {
 		t.Errorf("finding inside the dialog: %+v", r)
 	}
 }
+
+// Spec: A5-12 (W7 D6) — a weak focus change is a hint in the note, never a finding or another state.
+func TestWeakFocusHint(t *testing.T) {
+	k1, k2 := done(), done()
+	k1.WeakFocus = []rules.KeyboardNode{{Selector: "#a"}, {Selector: "#b"}}
+	k2.WeakFocus = []rules.KeyboardNode{{Selector: "#c"}}
+	r := check(t, rules.Page{URL: "https://s.example/", Keyboard: k1}, rules.Page{URL: "https://s.example/p", Keyboard: k2})
+	want := "Der Fokus ist bei 3 Elementen nur schwach zu sehen (Kontrast unter 3:1). Ein deutlicher Rahmen hilft Tastatur-Nutzern."
+	if r.State != rules.Passed || len(r.Findings) != 0 || r.NoteDe != want {
+		t.Errorf("result = %+v", r)
+	}
+	k2.WeakFocus = nil
+	k1.WeakFocus = k1.WeakFocus[:1]
+	if r := check(t, rules.Page{URL: "https://s.example/", Keyboard: k1}); !strings.HasPrefix(r.NoteDe, "Der Fokus ist bei 1 Element nur schwach") {
+		t.Errorf("singular: %q", r.NoteDe)
+	}
+	if r := check(t, rules.Page{URL: "https://s.example/", Keyboard: done()}); strings.Contains(r.NoteDe, "schwach") {
+		t.Errorf("no weak focus, but note %q", r.NoteDe)
+	}
+}

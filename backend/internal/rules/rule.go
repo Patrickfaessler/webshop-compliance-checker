@@ -110,6 +110,8 @@ type KeyboardReport struct {
 	ModalOnly                                      bool          // only a modal dialog open on load was probed, not the page behind it (A5 Logic 6)
 	Duration                                       time.Duration // probe time on this page (C-5 "measure first"); not shown
 	Unreachable, NoFocusStyle, Traps, NotFocusable []KeyboardNode
+	WeakFocus                                      []KeyboardNode // focus change only a colour change below 3:1: hint, no finding (A5-12)
+	EscapeExits                                    int            // suspected traps left with Escape (A5-10)
 }
 
 // AxeReport is the subset of an axe-core run that rules need. Spec: specs/rules/A1..A3.

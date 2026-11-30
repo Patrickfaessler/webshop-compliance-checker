@@ -48,11 +48,12 @@ submitted, `05-crawler.md`).
      cannot see: `input` of type date, time, datetime-local, month, week, and custom elements with a closed shadow
      root), or an element is focused a second time before the
      focus left the document. The probe stops there.
-   - 3a **Escape before trap** (A5-10, W7 D5, decided 2026-11-30, not yet implemented). Before reporting
+   - 3a **Escape before trap** (A5-10, W7 D5, implemented 2026-11-30). Before reporting
      `keyboard-trap`, the probe presses Escape once, then continues with Tab. If focus then reaches an element outside
      the region it was cycling in, there is no trap: the region counts as a layer closed by Escape, a standard exit
      method (WCAG 2.1.2). Only if focus still cannot leave is `keyboard-trap` reported. The probe never clicks close
-     buttons.
+     buttons. "Cannot leave" = after Escape, Tab reaches only elements focused before for (elements seen so far + 2)
+     presses. At most 3 Escape presses per page; after that a suspected trap is reported directly.
    - `unreachable`: a candidate that was never focused, judged **only when the loop completed** (focus left the
      document after the last element before the limit). Judged on the state **at the end of the walk**: a candidate
      that is by then hidden, disabled or `tabindex="-1"` (e.g. a carousel slide taken out of the tab order) or removed
@@ -66,11 +67,12 @@ submitted, `05-crawler.md`).
 6. A modal dialog that is open on load (visible `[aria-modal="true"]` or modal `<dialog open>`, e.g. a cookie
    consent; also inside open shadow roots, where consent tools often render) may hold the focus (WCAG 2.1.2 allows this while it has a way out). The candidates are then only the
    elements inside the dialog; the page behind it is not judged for `unreachable`.
-7. Weak focus indicator, hint only (A5-12, W7 D6, decided 2026-11-30, not yet implemented). A focused element
+7. Weak focus indicator, hint only (A5-12, W7 D6, implemented 2026-11-30). A focused element
    whose look changes passes 2.4.7 as before. When the change is only a colour change of border, outline or
-   background with a contrast below 3:1 between the unfocused and the focused colour, the rule adds the hint
-   `Der Fokus ist bei {k} Elementen nur schwach zu sehen (Kontrast unter 3:1). Ein deutlicher Rahmen hilft
-   Tastatur-Nutzern.` to `NoteDe`. No finding, no state change: a contrast minimum exists only in WCAG 2.2 AAA
+   background with a contrast below 3:1 between the unfocused and the focused colour (semi-transparent colours
+   composited on white; the parent's look unchanged; a new outline, shadow, width or underline is never weak), the
+   rule adds the hint `Der Fokus ist bei {k} Elementen nur schwach zu sehen (Kontrast unter 3:1). Ein deutlicher
+   Rahmen hilft Tastatur-Nutzern.` (`1 Element` for k = 1) to `NoteDe`. No finding, no state change: a contrast minimum exists only in WCAG 2.2 AAA
    (2.4.13), above the level we check (WCAG 2.1 AA via EN 301 549).
 8. Pages that come back with an error status (≥ 400) or end on another host are not probed and take no sample slot.
 
@@ -114,6 +116,7 @@ Nicht jeder kann eine Maus benutzen. Alle Bedienelemente müssen mit der Tab-Tas
 - A5-F: every finding carries a fix (origin `template`, non-empty German text); the selector goes into the CSS code unchanged (CSS, not HTML).
 - A5-11: a page whose consent dialog (`aria-modal`, also in a shadow root) holds the focus on load and has no defect → `not_assessable` with the dialog note, never `passed` (corpus `a5-shadow-consent-modal`).
 - A5-10 (W7 D5): a search layer that holds focus and closes on Escape passes; the same layer without an Escape
-  handler fails with `keyboard-trap`.
+  handler fails with `keyboard-trap` (probe fixtures `escape-layer`, `layer-no-escape`; corpus `a5-escape-search-layer`).
 - A5-12 (W7 D6): a focus change from border `#ccc` to `#bbb` passes with the weak-focus hint; a change to a 2 px
-  `#000` outline passes without it.
+  `#000` outline passes without it (probe fixtures `weak-border`, `weak-background`, `strong-outline`; rule test
+  `TestWeakFocusHint`; corpus `a5-weak-focus-border`).

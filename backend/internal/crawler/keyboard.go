@@ -34,6 +34,9 @@ const innerTrapPresses = 15
 // a script that moves focus) before the probe stops and calls the loop not completed (A5 Logic 2).
 const maxEarlyLeaves = 2
 
+// maxEscapes is how often the probe presses Escape on one page before a suspected trap is reported (A5-10).
+const maxEscapes = 3
+
 // probeReserve is the time left at the end of the probe budget for the last calls; the loop stops before it (A5-9).
 const probeReserve = time.Second
 
@@ -66,6 +69,7 @@ type keyboardStep struct {
 	Inner        bool `json:"inner"` // has inner Tab stops the probe cannot see (date/time input, closed shadow root)
 	Candidate    bool `json:"candidate"`
 	StyleChanged bool `json:"styleChanged"`
+	Weak         bool `json:"weak"` // the change is only a colour change below 3:1 (A5-12)
 }
 
 type keyboardPrep struct {
@@ -75,7 +79,8 @@ type keyboardPrep struct {
 	Modal        bool                 `json:"modal"`        // a modal dialog open on load holds the focus (Logic 6)
 }
 
-// probeKeyboardIn walks the page with real Tab key events (A5 Logic 1–4). Only Tab is pressed.
+// probeKeyboardIn walks the page with real Tab key events (A5 Logic 1–4). Only Tab is pressed, plus one Escape per
+// suspected trap (A5-10).
 func probeKeyboardIn(ctx context.Context, maxPresses int) (*rules.KeyboardReport, error) {
 	rep := &rules.KeyboardReport{MaxPresses: maxPresses}
 	prep, err := chromedp.Run(ctx, chromedp.Evaluate[keyboardPrep](keyboardPrepareScript))
@@ -117,11 +122,27 @@ func probeKeyboardIn(ctx context.Context, maxPresses int) (*rules.KeyboardReport
 		return n
 	}
 	lastID, repeats, earlyLeaves := -1, 0, 0
+	// A5-10 (Logic 3a): before a trap is reported, Escape is pressed once; the probe then tabs on. Reaching an
+	// element not focused before, or leaving the document, means the layer was closed by Escape: no trap.
+	escaping, escBudget, escapes, maxID := false, 0, 0, -1
+	suspectTrap := func() (stop bool, err error) {
+		if escapes < maxEscapes {
+			if err := pressKey(ctx, "Escape", 27); err != nil {
+				return true, err
+			}
+			escapes++
+			escaping, escBudget = true, maxID+3 // every element seen so far once more, plus two
+			lastID, repeats = -1, 0
+			return false, nil
+		}
+		rep.Traps = append(rep.Traps, current())
+		return true, nil
+	}
 	for rep.Presses < maxPresses {
 		if hasDeadline && time.Until(deadline) < probeReserve {
 			return rep, nil
 		}
-		if err := pressTab(ctx); err != nil {
+		if err := pressKey(ctx, "Tab", 9); err != nil {
 			if outOfTime(err) {
 				return rep, nil
 			}
@@ -135,6 +156,19 @@ func probeKeyboardIn(ctx context.Context, maxPresses int) (*rules.KeyboardReport
 			}
 			return nil, fmt.Errorf("crawler: reading focus: %w", err)
 		}
+		if escaping && (st.Left || (!st.Frame && !st.Seen)) {
+			escaping = false // focus left the layer after Escape
+			rep.EscapeExits++
+		}
+		if escaping && !st.Frame { // still only elements focused before: the layer did not let go
+			if escBudget--; escBudget <= 0 {
+				rep.Traps = append(rep.Traps, current())
+				break
+			}
+			lastID = st.ID
+			continue
+		}
+		maxID = max(maxID, st.ID)
 		if st.Left {
 			if st.Remaining == 0 {
 				rep.Completed = true
@@ -156,8 +190,16 @@ func probeKeyboardIn(ctx context.Context, maxPresses int) (*rules.KeyboardReport
 				limit = innerTrapPresses
 			}
 			if repeats++; repeats >= limit {
-				rep.Traps = append(rep.Traps, current())
-				break
+				stop, err := suspectTrap()
+				if err != nil {
+					if outOfTime(err) {
+						return rep, nil
+					}
+					return nil, err
+				}
+				if stop {
+					break
+				}
 			}
 			continue
 		}
@@ -165,10 +207,19 @@ func probeKeyboardIn(ctx context.Context, maxPresses int) (*rules.KeyboardReport
 		if st.Seen {
 			if st.First {
 				rep.Completed = true // focus wrapped around to the first element
-			} else {
-				rep.Traps = append(rep.Traps, current())
+				break
 			}
-			break
+			stop, err := suspectTrap()
+			if err != nil {
+				if outOfTime(err) {
+					return rep, nil
+				}
+				return nil, err
+			}
+			if stop {
+				break
+			}
+			continue
 		}
 		if st.Candidate && !st.StyleChanged && len(rep.NoFocusStyle) < maxKeyboardFindings {
 			// a CSS transition may not have finished yet: look once more
@@ -187,6 +238,20 @@ func probeKeyboardIn(ctx context.Context, maxPresses int) (*rules.KeyboardReport
 			}
 			if !changed {
 				rep.NoFocusStyle = append(rep.NoFocusStyle, current())
+			} else {
+				st.Weak = true // look again below, now that the transition is over
+			}
+		}
+		if st.Candidate && st.Weak && len(rep.WeakFocus) < maxKeyboardFindings {
+			// A5-12: a colour change mid-transition looks weaker than it ends: judge after the transition
+			if err := chromedp.Do(ctx, chromedp.Sleep(styleRecheckDelay)); err != nil {
+				if outOfTime(err) {
+					return rep, nil
+				}
+				return nil, err
+			}
+			if weak, err := chromedp.Run(ctx, chromedp.Evaluate[bool]("window.__a5.weak()")); err == nil && weak {
+				rep.WeakFocus = append(rep.WeakFocus, current())
 			}
 		}
 	}
@@ -200,12 +265,13 @@ func probeKeyboardIn(ctx context.Context, maxPresses int) (*rules.KeyboardReport
 	return rep, nil
 }
 
-func pressTab(ctx context.Context) error {
+// pressKey sends a real key press (key down and up) to the page: only Tab and Escape are used (A5).
+func pressKey(ctx context.Context, key string, code int64) error {
 	for _, typ := range []input.DispatchKeyEventType{input.DispatchKeyEventTypeKeyDown, input.DispatchKeyEventTypeKeyUp} {
 		if _, err := chromedp.Call(ctx, input.DispatchKeyEvent, input.DispatchKeyEventParams{
-			Type: typ, Key: "Tab", Code: "Tab", WindowsVirtualKeyCode: 9, NativeVirtualKeyCode: 9,
+			Type: typ, Key: key, Code: key, WindowsVirtualKeyCode: code, NativeVirtualKeyCode: code,
 		}); err != nil {
-			return fmt.Errorf("crawler: pressing Tab: %w", err)
+			return fmt.Errorf("crawler: pressing %s: %w", key, err)
 		}
 	}
 	return nil
@@ -275,6 +341,26 @@ const keyboardPrepareScript = `(() => {
       c["border" + s + "Width"] + " " + c["border" + s + "Style"] + " " + c["border" + s + "Color"]).join(",");
     return [outline, shadows(c.boxShadow), border, clear(c.backgroundColor) ? "none" : c.backgroundColor, c.textDecorationLine].join("|");
   };
+  // A5-12: is the focus change only a colour change of outline, border or background below 3:1?
+  const SIDES = ["Top", "Right", "Bottom", "Left"];
+  const RAW = ["outlineStyle", "outlineWidth", "outlineColor", "boxShadow", "backgroundColor", "textDecorationLine",
+    ...SIDES.flatMap(s => ["border" + s + "Style", "border" + s + "Width", "border" + s + "Color"])];
+  const raw = el => { const c = getComputedStyle(el), o = {}; RAW.forEach(k => o[k] = c[k]); o.boxShadow = shadows(c.boxShadow); return o; };
+  const rgb = col => { const m = /^rgba?\(([^)]+)\)$/.exec(col); if (!m) return null;
+    const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number); if (p.length < 3 || p.some(isNaN)) return null;
+    const a = p.length > 3 ? p[3] : 1; return p.slice(0, 3).map(v => v * a + 255 * (1 - a)); }; // composited on white
+  const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const weakChange = el => { const b = rawBase.get(el); if (!b || style(el.parentElement) !== base.get(el)[1]) return false;
+    const n = raw(el); let changed = false;
+    for (const k of RAW) { if (b[k] === n[k]) continue;
+      if (!k.endsWith("Color")) return false; // a new outline, shadow, width or underline is a real indicator
+      if (k === "outlineColor" && (n.outlineStyle === "none" || n.outlineWidth === "0px")) continue;
+      if (k.startsWith("border") && n[k.replace("Color", "Style")] === "none") continue;
+      const x = rgb(b[k]), y = rgb(n[k]); if (!x || !y || ratio(x, y) >= 3) return false;
+      changed = true; }
+    return changed; };
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   // a modal dialog open on load (e.g. cookie consent) may hold the focus: judge only inside it (Logic 6)
   // also inside open shadow roots: consent tools render their dialog there
@@ -286,6 +372,7 @@ const keyboardPrepareScript = `(() => {
   const focusable = el => el.getAttribute("tabindex") !== "-1" && !el.matches(":disabled") && !hidden(el);
   const cands = (modal ? deepAll(modal, SEL) : Array.from(document.querySelectorAll(SEL))).filter(focusable);
   const base = new Map(cands.map(el => [el, [style(el), style(el.parentElement)]]));
+  const rawBase = new Map(cands.map(el => [el, raw(el)]));
   const nf = [], ptr = [];
   document.querySelectorAll("div,span").forEach(el => {
     if (nf.length + ptr.length >= ` + "100" + `) return;
@@ -322,9 +409,11 @@ const keyboardPrepareScript = `(() => {
       const frame = el.localName === "iframe" || (!!el.shadowRoot && !el.shadowRoot.activeElement);
       const inner = (el.localName === "input" && INNER.includes(el.type)) || (el.localName.includes("-") && el.shadowRoot === null);
       const b = base.get(el);
+      const changed = b ? (style(el) !== b[0] || style(el.parentElement) !== b[1]) : true;
       return {left: false, id, first: id === firstId, seen, frame, inner,
-        candidate: !!b, styleChanged: b ? (style(el) !== b[0] || style(el.parentElement) !== b[1]) : true};
+        candidate: !!b, styleChanged: changed, weak: !!b && changed && weakChange(el)};
     },
+    weak() { return !!current && weakChange(current); },
     styleChanged() { const b = base.get(current); return !b || style(current) !== b[0] || style(current.parentElement) !== b[1]; },
     unreached() {
       // judged on the state at the end: a carousel may have taken a slide out of the tab order on purpose

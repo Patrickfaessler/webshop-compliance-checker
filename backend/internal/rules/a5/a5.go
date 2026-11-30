@@ -26,7 +26,7 @@ func (Rule) Meta() rules.Meta {
 // limit reached somewhere without findings → passed with a note (A5-7).
 func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 	var findings []rules.Finding
-	probed, capped, presses, modalOnly := 0, 0, 0, 0
+	probed, capped, presses, modalOnly, weak := 0, 0, 0, 0, 0
 	for _, p := range in.Pages {
 		k := p.Keyboard
 		if k == nil {
@@ -36,6 +36,7 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 		if k.ModalOnly {
 			modalOnly++
 		}
+		weak += len(k.WeakFocus)
 		if !k.Completed && len(k.Traps) == 0 {
 			capped++
 			presses = max(presses, k.Presses) // = the limit, or fewer when the probe ran out of time (A5-9)
@@ -59,6 +60,13 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 			"Erreichbarkeit nur für die ersten %d Bedienelemente geprüft (Limit erreicht auf %d von %d geprüften Seiten).",
 			presses, capped, probed))
 	}
+	if weak > 0 { // A5-12: below the level we check (WCAG 2.2 AAA 2.4.13), so only a hint
+		elements := "Elementen"
+		if weak == 1 {
+			elements = "Element"
+		}
+		notes = append(notes, fmt.Sprintf(noteWeakFocus, weak, elements))
+	}
 	note := strings.Join(notes, " ")
 	switch {
 	case len(findings) > 0:
@@ -74,6 +82,9 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 
 // noteModal: count of modal-only pages, count of probed pages.
 const noteModal = "Ein Dialog (meist der Cookie-Banner) hielt beim Laden den Tastaturfokus auf %d von %d geprüften Seiten. Dort wurde nur dieser Dialog geprüft, nicht die Seite dahinter – bitte nach dem Schließen des Banners selbst prüfen."
+
+// noteWeakFocus: count, "Element"/"Elementen" (A5-12).
+const noteWeakFocus = "Der Fokus ist bei %d %s nur schwach zu sehen (Kontrast unter 3:1). Ein deutlicher Rahmen hilft Tastatur-Nutzern."
 
 // fixFor is the A5 fix per sub-rule (spec A5 "Fix templates").
 func fixFor(sub, selector string) *rules.Fix {

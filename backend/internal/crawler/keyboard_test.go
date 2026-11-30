@@ -1,6 +1,7 @@
 package crawler
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -47,6 +48,8 @@ func TestProbeKeyboard(t *testing.T) {
 		body                                         string
 		unreachable, noFocusStyle, traps, notFocusab []string
 		trap                                         bool
+		trapAt                                       string   // trap element, default #t
+		weak                                         []string // A5-12: focus change below 3:1
 	}{
 		{name: "ok (A5-1)", body: `<a id="l" href="/x">Link</a> <button id="b">Kaufen</button>`},
 		{name: "no-outline (A5-2)", body: `<style>#b:focus{outline:none}</style><a id="l" href="/x">Link</a> <button id="b">Kaufen</button>`,
@@ -105,6 +108,24 @@ no.focus();</script>`},
 <div id="s1"><a id="p1" href="/p1">Eins</a></div><div id="s2" aria-hidden="true"><a id="p2" href="/p2" tabindex="-1">Zwei</a></div>
 <script>document.getElementById('t').addEventListener('focus', () => { document.getElementById('s1').setAttribute('aria-hidden', 'true'); document.getElementById('p1').tabIndex = -1;
 document.getElementById('s2').removeAttribute('aria-hidden'); document.getElementById('p2').removeAttribute('tabindex'); });</script>`},
+		// A5-10 (W7 D5): a search layer that keeps Tab inside but closes on Escape is no trap
+		{name: "escape-layer", body: `<a id="a" href="/x">A</a> <button id="open">Suche</button>
+<div id="layer"><input id="t" aria-label="Suchbegriff"> <button id="go">Los</button></div> <a id="c" href="/y">C</a>
+<script>const L = document.getElementById('layer'), q = document.getElementById('t'), go = document.getElementById('go');
+L.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === q ? go : q).focus(); }
+  if (e.key === 'Escape') { L.hidden = true; document.getElementById('open').focus(); } });</script>`},
+		// the same layer without an Escape handler is a trap
+		{name: "layer-no-escape", body: `<a id="a" href="/x">A</a> <button id="open">Suche</button>
+<div id="layer"><input id="t" aria-label="Suchbegriff"> <button id="go">Los</button></div> <a id="c" href="/y">C</a>
+<script>const L = document.getElementById('layer'), q = document.getElementById('t'), go = document.getElementById('go');
+L.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === q ? go : q).focus(); } });</script>`,
+			trap: true, trapAt: "any"},
+		// A5-12 (W7 D6): only a slightly darker border on focus: passes, but counts as weak
+		{name: "weak-border", body: `<style>#b{border:2px solid #ccc;background:#fff} #b:focus{outline:none;border-color:#bbb}</style><a id="l" href="/x">Link</a> <button id="b">Kaufen</button>`,
+			weak: []string{"#b"}},
+		{name: "strong-outline", body: `<style>#b{border:2px solid #ccc;background:#fff} #b:focus{outline:2px solid #000}</style><a id="l" href="/x">Link</a> <button id="b">Kaufen</button>`},
+		{name: "weak-background", body: `<style>#b{border:0;background:#fff} #b:focus{outline:none;background:#f2f2f2}</style><a id="l" href="/x">Link</a> <button id="b">Kaufen</button>`,
+			weak: []string{"#b"}},
 		{name: "radio-group", body: `<form><input type="radio" id="r1" name="pay" value="a" aria-label="Karte"> <input type="radio" id="r2" name="pay" value="b" aria-label="Rechnung"> <button id="b">Weiter</button></form>`},
 	}
 	for _, tt := range tests {
@@ -123,8 +144,11 @@ document.getElementById('s2').removeAttribute('aria-hidden'); document.getElemen
 			if tt.trap != (len(k.Traps) > 0) {
 				t.Errorf("Traps = %v, want trap=%v", sels(k.Traps), tt.trap)
 			}
+			if got := sels(k.WeakFocus); !slices.Equal(got, tt.weak) && !(len(got) == 0 && len(tt.weak) == 0) {
+				t.Errorf("WeakFocus = %v, want %v", got, tt.weak)
+			}
 			if tt.trap {
-				if !slices.Contains(sels(k.Traps), "#t") {
+				if at := cmp.Or(tt.trapAt, "#t"); at != "any" && !slices.Contains(sels(k.Traps), at) {
 					t.Errorf("trap element = %v, want #t", sels(k.Traps))
 				}
 				return
