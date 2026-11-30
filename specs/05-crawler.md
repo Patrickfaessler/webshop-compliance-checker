@@ -127,9 +127,13 @@ Any public URL can be scanned, not only WooCommerce. The crawler must fail **hon
 - **C-6f Shop system detection** (WooCommerce, Shopify, Shopware, Magento, JTL, Wix, …) by signatures, recorded in the
   scan and report (used by C-2, FX-3, T-4).
 
-- **C-6g Shop outside the EU** (W7 D9, decided 2026-11-30, not yet implemented). When no crawled page shows an EU
-  language, a price in EUR or another EU currency, or shipping to an EU country, the report adds the note `Der Shop
-  richtet sich nicht erkennbar an Kunden in der EU. Die Rechtsregeln folgen EU-Recht.` No rule state changes (ADR-2).
+- **C-6g Shop outside the EU** (W7 D9, implemented 2026-11-30). When no crawled page shows an EU language, a price in
+  EUR or another EU currency, or shipping to an EU country, the report adds the note `Der Shop richtet sich nicht
+  erkennbar an Kunden in der EU. Die Rechtsregeln folgen EU-Recht.` No rule state changes (ADR-2). Signals
+  (`shopsys.EUTargeted`): `<html lang>` with an official EU language other than English, or English with an EU region
+  (`en-IE`); a currency in visible text (`€`, `EUR`, `PLN`, `zł`, `CZK`, `Kč`, `HUF`, `Ft`, `RON`, `lei`, `DKK`, `SEK`,
+  `BGN`, `лв`), JSON-LD `priceCurrency` or `product:price:currency`; a shipping word (`Versand`, `Lieferung`,
+  `ship`, `delivery`, …) followed within 60 characters by an EU country (de/en name), `EU` or `Europa`/`Europe`.
 
 ## Findings from the first field test run (C-7, 2026-11-28)
 
