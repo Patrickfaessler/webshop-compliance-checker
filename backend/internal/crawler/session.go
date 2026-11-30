@@ -244,6 +244,10 @@ func (s *Session) load(ctx context.Context, timeout time.Duration, target, displ
 	var tm rules.PageTiming // C-7a
 	mark := time.Now()
 	lap := func(d *time.Duration) { now := time.Now(); *d = now.Sub(mark); mark = now }
+	// C-9: judge the desktop layout the report screenshots show
+	if err := chromedp.Do(rctx, chromedp.EmulateViewport(ViewportWidth, ViewportHeight)); err != nil {
+		return nil, fmt.Errorf("crawler: setting viewport: %w", err)
+	}
 	if err := chromedp.Do(rctx, chromedp.Navigate(target)); err != nil {
 		return nil, fmt.Errorf("crawler: navigating to %s: %w", shortURL(target), err)
 	}

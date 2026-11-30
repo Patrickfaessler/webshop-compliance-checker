@@ -33,13 +33,14 @@ keyboard probe) only when it has settled:
 
 The capture for the visual report uses the same rule, so screenshots show what the rules saw. Code: `crawler/settle.go`.
 
-## Viewport (C-9, W7 D1, decided 2026-11-30, not yet implemented)
+## Viewport (C-9, W7 D1, decided and implemented 2026-11-30)
 
 Every tab that crawls, runs axe-core or the keyboard probe uses a **1280×900** viewport (device scale 1), the same as the
 report screenshots (RP-1). Before, the crawl tab set none and headless Chromium rendered at 800×600, so a finding could
 describe the tablet layout while its screenshot showed the desktop layout. The change shifts the results of every rule:
 corpus, test shops and the field-test baseline are re-run in the same change. A mobile pass (390 px) is a separate, later
-option.
+option. Code: `crawler/viewport.go`, set in `Session.load` before navigation; test `TestCrawlViewport`. Corpus and test
+shops gave the same results at 1280×900 (2026-11-30); the field-test baseline still has to be retaken.
 
 ## Page selection (C-2)
 

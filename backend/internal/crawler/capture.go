@@ -19,8 +19,8 @@ import (
 
 // Capture settings. Spec: specs/11-report.md RP-2.
 const (
-	CaptureViewportWidth  = 1280
-	CaptureViewportHeight = 900
+	CaptureViewportWidth  = ViewportWidth
+	CaptureViewportHeight = ViewportHeight
 	CaptureMaxHeight      = 8000
 	CaptureMaxWidth       = 2 * CaptureViewportWidth
 	CaptureJPEGQuality    = 70
