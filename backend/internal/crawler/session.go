@@ -350,8 +350,9 @@ func axeRunScript() string {
 	return `(async () => {
   const r = await axe.run(document, {
     runOnly: { type: 'rule', values: ` + string(ids) + ` },
-    resultTypes: ['violations', 'incomplete', 'inapplicable']
+    resultTypes: ['violations', 'incomplete', 'inapplicable'], elementRef: true
   });
+` + pseudoRecheckJS + `
   const sel = n => Array.isArray(n.target[0]) ? n.target[0].join(' ') : String(n.target[0]);
   const map = list => list.map(x => ({ id: x.id, nodes: (x.nodes || []).map(n => ({
     selector: sel(n), html: String(n.html || '').slice(0, 300),
@@ -360,6 +361,85 @@ func axeRunScript() string {
                           inapplicable: r.inapplicable.map(x => x.id) });
 })()`
 }
+
+// pseudoRecheckJS implements A1 Logic 6 (W7 D4). axe gives up ("incomplete", messageKey pseudoContent) on every text
+// whose ancestor draws a background with ::before/::after, even a thin bar far away. For those nodes the boxes of the
+// ancestors' pseudo-elements are computed from their styles (absolute/fixed position, px insets and sizes, no
+// transform); when none with a visible background intersects the node, axe re-runs color-contrast for exactly those
+// nodes with ignorePseudo and its result replaces the incomplete one. A box that cannot be computed counts as
+// overlapping, so the node stays incomplete (never a false alarm from a button drawing its background with ::before).
+// It runs inside the axe script and expects r (the first result, run with elementRef) in scope.
+const pseudoRecheckJS = `
+  try {
+    const cc = r.incomplete.find(x => x.id === 'color-contrast');
+    const px = v => (typeof v === 'string' && /^-?[\d.]+px$/.test(v)) ? parseFloat(v) : null;
+    const visibleBg = cs => {
+      const m = /rgba?\(([^)]+)\)/.exec(cs.backgroundColor || '');
+      const a = m ? (m[1].split(/[\s,\/]+/).filter(Boolean)[3]) : undefined;
+      const colour = m && (a === undefined || parseFloat(a) > 0);
+      return colour || (cs.backgroundImage && cs.backgroundImage !== 'none');
+    };
+    // box of el's ::before/::after, or null when it cannot be computed (then it counts as overlapping)
+    const pseudoBox = (el, pseudo, cs) => {
+      if (cs.transform && cs.transform !== 'none') return null;
+      let cb;
+      if (cs.position === 'fixed') cb = { left: 0, top: 0, width: innerWidth, height: innerHeight };
+      else if (cs.position === 'absolute') {
+        // containing block: the nearest positioned element, el itself when positioned (padding box)
+        let c = el;
+        while (c && c !== document.documentElement && getComputedStyle(c).position === 'static') c = c.parentElement;
+        if (!c) return null;
+        const b = c.getBoundingClientRect(), ccs = getComputedStyle(c);
+        cb = { left: b.left + parseFloat(ccs.borderLeftWidth), top: b.top + parseFloat(ccs.borderTopWidth),
+               width: c.clientWidth || b.width, height: c.clientHeight || b.height };
+      } else return null; // in flow: no box to compute
+      const axis = (start, end, size, cbStart, cbSize) => {
+        const s0 = px(start), e0 = px(end); let sz = px(size);
+        if (sz === null && s0 !== null && e0 !== null) sz = cbSize - s0 - e0;
+        if (sz === null) return null;
+        if (s0 !== null) return [cbStart + s0, sz];
+        if (e0 !== null) return [cbStart + cbSize - e0 - sz, sz];
+        return null;
+      };
+      const h = axis(cs.left, cs.right, cs.width, cb.left, cb.width), v = axis(cs.top, cs.bottom, cs.height, cb.top, cb.height);
+      if (!h || !v) return null;
+      return { left: h[0], right: h[0] + h[1], top: v[0], bottom: v[0] + v[1] };
+    };
+    const textBox = el => { const rg = document.createRange(); rg.selectNodeContents(el);
+      const b = rg.getBoundingClientRect(); return (b.width || b.height) ? b : el.getBoundingClientRect(); };
+    const meets = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const free = el => {
+      const t = textBox(el);
+      for (let a = el; a && a.nodeType === 1; a = a.parentElement) {
+        for (const pseudo of ['::before', '::after']) {
+          const cs = getComputedStyle(a, pseudo);
+          if (!cs.content || cs.content === 'none' || cs.content === 'normal' || cs.display === 'none') continue;
+          if (!visibleBg(cs)) continue;
+          const box = pseudoBox(a, pseudo, cs);
+          if (!box || meets(box, t)) return false;
+        }
+      }
+      return true;
+    };
+    const redo = cc ? cc.nodes.filter(n => n.element && n.any && n.any[0] && n.any[0].data &&
+      n.any[0].data.messageKey === 'pseudoContent' && free(n.element)) : [];
+    if (redo.length) {
+      const r2 = await axe.run({ include: redo.map(n => n.element) }, {
+        runOnly: { type: 'rule', values: ['color-contrast'] }, elementRef: true,
+        checks: { 'color-contrast': { options: { ignorePseudo: true } } } });
+      const done = new Set(redo.map(n => n.element));
+      const v2 = (r2.violations.find(x => x.id === 'color-contrast') || { nodes: [] }).nodes.filter(n => done.has(n.element));
+      const i2 = (r2.incomplete.find(x => x.id === 'color-contrast') || { nodes: [] }).nodes.filter(n => done.has(n.element));
+      cc.nodes = cc.nodes.filter(n => !done.has(n.element)).concat(i2);
+      if (v2.length) {
+        let cv = r.violations.find(x => x.id === 'color-contrast');
+        if (!cv) { cv = { id: 'color-contrast', nodes: [] }; r.violations.push(cv); }
+        cv.nodes = cv.nodes.concat(v2);
+      }
+      if (!cc.nodes.length) r.incomplete = r.incomplete.filter(x => x !== cc);
+    }
+  } catch (e) { /* the first result stands */ }
+`
 
 type axeJSON struct {
 	Violations   []axeResultJSON `json:"violations"`
