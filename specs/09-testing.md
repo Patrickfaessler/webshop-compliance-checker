@@ -83,7 +83,7 @@ Systematic scans of arbitrary real shops show how the rules behave outside our o
 - Flutter widget tests for the report, detail view and disclaimer (N3).
 - SSRF tests: table of internal addresses, redirect chains, DNS-rebinding stub.
 - Fix check: apply the template fix to the planted case, re-run the rule, expect `passed`.
-- Self-scan in CI: the built Flutter app is scanned with A1–A6 (N7).
+- Self-scan in CI: the built Flutter app is scanned with A1–A7 (N7).
 - Field test: see T-4; willingness-to-pay survey is separate from functional testing.
 
 ## CI gates

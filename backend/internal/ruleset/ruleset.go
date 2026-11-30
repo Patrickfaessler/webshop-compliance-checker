@@ -9,6 +9,7 @@ import (
 	"compliancechecker/internal/rules/a4"
 	"compliancechecker/internal/rules/a5"
 	"compliancechecker/internal/rules/a6"
+	"compliancechecker/internal/rules/a7"
 	"compliancechecker/internal/rules/i1"
 	"compliancechecker/internal/rules/r1"
 	"compliancechecker/internal/rules/r2"
@@ -17,7 +18,7 @@ import (
 
 // All returns every rule in report order.
 func All() []rules.Rule {
-	return []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), r1.New(), r2.New(), r5.New(), i1.New()}
+	return []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), a7.New(), r1.New(), r2.New(), r5.New(), i1.New()}
 }
 
 // Meta returns the metadata of All by rule id.

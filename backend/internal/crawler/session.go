@@ -32,11 +32,12 @@ import (
 //go:embed axe/axe.min.js
 var axeSource string
 
-// axeRules are the axe rule ids the MVP rules A1-A3 use (plus none else, to keep runs fast).
+// axeRules are the axe rule ids the rules A1-A3 and A7 use (plus none else, to keep runs fast).
 var axeRules = []string{
 	"color-contrast",
 	"image-alt", "input-image-alt", "area-alt", "svg-img-alt",
 	"label", "select-name", "aria-input-field-name",
+	"link-name", "button-name", // A7
 }
 
 // ErrNoBrowser means no Chromium-family binary was found.

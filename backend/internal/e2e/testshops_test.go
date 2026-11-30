@@ -25,6 +25,7 @@ import (
 	"compliancechecker/internal/rules/a4"
 	"compliancechecker/internal/rules/a5"
 	"compliancechecker/internal/rules/a6"
+	"compliancechecker/internal/rules/a7"
 	"compliancechecker/internal/rules/i1"
 	"compliancechecker/internal/rules/r1"
 	"compliancechecker/internal/rules/r2"
@@ -70,7 +71,7 @@ func TestShops(t *testing.T) {
 	srv := httptest.NewServer(http.FileServer(http.Dir(siteDir)))
 	defer srv.Close()
 
-	ruleList := []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), r1.New(), r2.New(), r5.New(), i1.New()}
+	ruleList := []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), a7.New(), r1.New(), r2.New(), r5.New(), i1.New()}
 	dirs, _ := filepath.Glob(filepath.Join(siteDir, "*", "expected.json"))
 	if len(dirs) == 0 {
 		t.Fatal("no shops found")

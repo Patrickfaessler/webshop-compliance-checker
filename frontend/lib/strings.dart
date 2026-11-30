@@ -14,6 +14,7 @@ const ruleNamesDe = <String, String>{
   'A4': 'Überschriftenstruktur',
   'A5': 'Bedienung per Tastatur',
   'A6': 'Seitensprache angegeben',
+  'A7': 'Link- und Buttonnamen',
   'R1': 'Anbieterkennzeichnung (Impressum)',
   'R2': 'Datenschutzerklärung vorhanden',
   'R3': 'Cookie-Banner mit gleichwertigem Ablehnen',
