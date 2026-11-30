@@ -2,6 +2,7 @@ package a2
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"compliancechecker/internal/rules"
@@ -62,5 +63,49 @@ func TestStates(t *testing.T) {
 func TestMeta(t *testing.T) {
 	if m := New().Meta(); m.ID != "A2" || m.Severity != rules.Warning || m.AIFallback {
 		t.Fatalf("%+v", m)
+	}
+}
+
+// Spec: A2 Logic 2 (fieldtest-1 W3) — alt="" is valid only when the link or button has another name.
+func TestEmptyAltOnlyContent(t *testing.T) {
+	clean := &rules.AxeReport{}
+	fail := map[string]string{
+		"link":          `<a href="/geschenke"><img src="t.jpg" alt=""></a>`,
+		"button":        `<button type="button"><img src="s.jpg" alt=""></button>`,
+		"role-link":     `<span role="link" tabindex="0"><img src="s.jpg" alt=" "></span>`,
+		"two-empty":     `<a href="/x"><img src="a.jpg" alt=""><img src="b.jpg" alt=""></a>`,
+		"hidden-text":   `<a href="/x"><img src="a.jpg" alt=""><span style="display:none">Geschenke</span></a>`,
+		"labelledby-no": `<a href="/x" aria-labelledby="missing"><img src="a.jpg" alt=""></a>`,
+	}
+	for name, body := range fail {
+		res := run(t, `<html><body>`+body+`</body></html>`, clean)
+		if res.State != rules.Failed || len(res.Findings) != 1 || res.Findings[0].Sub != "empty-alt-only-content" {
+			t.Errorf("%s: state=%s findings=%+v", name, res.State, res.Findings)
+			continue
+		}
+		if f := res.Findings[0]; f.Fix == nil || f.Fix.TextDe == "" || !strings.HasPrefix(f.Snippet, "<img") {
+			t.Errorf("%s: finding %+v", name, f)
+		}
+	}
+	pass := map[string]string{
+		"text":        `<a href="/x"><img src="a.jpg" alt=""> Geschenke</a>`,
+		"other-alt":   `<a href="/"><img src="i.svg" alt=""><img src="logo.png" alt="Lindenhof Startseite"></a>`,
+		"aria-label":  `<a href="/x" aria-label="Geschenke"><img src="a.jpg" alt=""></a>`,
+		"labelledby":  `<span id="l">Geschenke</span><a href="/x" aria-labelledby="l"><img src="a.jpg" alt=""></a>`,
+		"title":       `<button title="Weiter"><img src="p.svg" alt=""></button>`,
+		"svg-title":   `<a href="/x"><img src="a.jpg" alt=""><svg><title>Geschenke</title></svg></a>`,
+		"no-link":     `<div><img src="deko.jpg" alt=""></div>`,
+		"anchor-only": `<a name="top"><img src="a.jpg" alt=""></a>`,
+		"template":    `<template><a href="/x"><img src="a.jpg" alt=""></a></template>`,
+		"marked":      `<a href="/x" data-wcc-hidden="1"><img src="a.jpg" alt=""></a>`,
+	}
+	for name, body := range pass {
+		if res := run(t, `<html><body>`+body+`</body></html>`, clean); res.State == rules.Failed {
+			t.Errorf("%s must pass: %+v", name, res.Findings)
+		}
+	}
+	// an image without any alt in the link is axe's finding (image-alt), not a second one here
+	if res := run(t, `<html><body><a href="/x"><img src="a.jpg" alt=""><img src="b.jpg"></a></body></html>`, clean); len(res.Findings) != 0 {
+		t.Errorf("missing alt left to axe: %+v", res.Findings)
 	}
 }
