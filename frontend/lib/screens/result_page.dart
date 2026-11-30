@@ -227,13 +227,19 @@ class _ResultPageState extends State<ResultPage> {
         for (final r in f.ruleResults.where((r) => r.state == 'info'))
           _InfoBlock(result: r),
         const SizedBox(height: 24),
-        Text('Gefundene Probleme (${f.findings.length})',
-            style: theme.textTheme.titleLarge),
+        Text(_problemsTitle(f.findings), style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
         if (f.findings.isEmpty)
           const Text('Es wurden keine Probleme gefunden.'),
-        for (final x in f.findings)
-          _FindingTile(finding: x, scanId: widget.scanId),
+        // RP-14: the same element on several pages is one tile
+        for (final x
+            in f.findings.where((x) => x.group == null || x.group == x.id))
+          _FindingTile(
+              finding: x,
+              scanId: widget.scanId,
+              pages: x.group == null
+                  ? 1
+                  : f.findings.where((y) => y.group == x.group).length),
       ],
       const SizedBox(height: 32),
       Text(s.disclaimerDe ?? disclaimerDe, style: theme.textTheme.bodySmall),
@@ -472,11 +478,21 @@ class _RuleTile extends StatelessWidget {
   }
 }
 
+/// "Gefundene Probleme (n)", or "(Elemente, Fundstellen)" when RP-14 groups exist.
+String _problemsTitle(List<Finding> fs) {
+  final elements = fs.where((x) => x.group == null || x.group == x.id).length;
+  return elements == fs.length
+      ? 'Gefundene Probleme (${fs.length})'
+      : 'Gefundene Probleme ($elements Elemente, ${fs.length} Fundstellen)';
+}
+
 class _FindingTile extends StatelessWidget {
-  const _FindingTile({required this.finding, required this.scanId});
+  const _FindingTile(
+      {required this.finding, required this.scanId, this.pages = 1});
 
   final Finding finding;
   final String scanId;
+  final int pages; // RP-14
 
   @override
   Widget build(BuildContext context) {
@@ -493,6 +509,9 @@ class _FindingTile extends StatelessWidget {
             Text(finding.summaryDe),
             if (finding.url.isNotEmpty)
               Text(finding.url, style: theme.textTheme.bodySmall),
+            if (pages > 1)
+              Text('Gleiches Element auf $pages Seiten',
+                  style: theme.textTheme.bodySmall),
           ],
         ),
       ),

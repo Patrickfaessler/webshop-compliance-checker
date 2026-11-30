@@ -106,6 +106,10 @@ type ScanMetric struct {
 	MeanProbeSec float64
 	MaxProbeSec  float64
 	ProbeShare   float64 // probe time / total runtime over all scans
+	// C-7a: mean seconds per crawled page and phase; Other = runtime not spent in a page phase (waits, rules, robots)
+	PhasePages int
+	Phase      Phases
+	OtherShare float64
 }
 
 // Metrics aggregates results and reviews.
@@ -139,6 +143,14 @@ func Metrics(pairs []Pair) ([]RuleMetric, ScanMetric) {
 		runtimes = append(runtimes, r.RuntimeSec)
 		pages += r.PagesScanned
 		totalRun += r.RuntimeSec
+		for _, ph := range r.Phases {
+			sm.PhasePages++
+			sm.Phase.Load += ph.Load
+			sm.Phase.Settle += ph.Settle
+			sm.Phase.DOM += ph.DOM
+			sm.Phase.Axe += ph.Axe
+			sm.Phase.Probe += ph.Probe
+		}
 		for _, d := range r.ProbeSec {
 			sm.ProbedPages++
 			probeSum += d
@@ -196,6 +208,11 @@ func Metrics(pairs []Pair) ([]RuleMetric, ScanMetric) {
 	}
 	if totalRun > 0 {
 		sm.ProbeShare = probeSum / totalRun
+		p := sm.Phase
+		sm.OtherShare = math.Max(0, 1-(p.Load+p.Settle+p.DOM+p.Axe+p.Probe)/totalRun)
+	}
+	if n := float64(sm.PhasePages); n > 0 {
+		sm.Phase = Phases{Load: sm.Phase.Load / n, Settle: sm.Phase.Settle / n, DOM: sm.Phase.DOM / n, Axe: sm.Phase.Axe / n, Probe: sm.Phase.Probe / n}
 	}
 	var out []RuleMetric
 	for _, m := range byRule {
@@ -220,6 +237,11 @@ func Markdown(rules []RuleMetric, sm ScanMetric) string {
 		pct(sm.Incomplete, sm.Scans), sm.Blocked, pct(sm.Blocked, sm.Scans), sm.Failed, sm.Crashed, sm.MedianRuntimeSec, sm.MeanPages)
 	fmt.Fprintf(&b, "Keyboard probes (C-5): %d pages, mean %.1f s, max %.1f s, %d %% of the total runtime.\n\n",
 		sm.ProbedPages, sm.MeanProbeSec, sm.MaxProbeSec, int(math.Round(100*sm.ProbeShare)))
+	if sm.PhasePages > 0 {
+		p := sm.Phase
+		fmt.Fprintf(&b, "Crawl phases (C-7a), mean per page over %d pages: load %.1f s, settle %.1f s, DOM %.1f s, axe %.1f s, probe %.1f s; %d %% of the runtime outside page phases.\n\n",
+			sm.PhasePages, p.Load, p.Settle, p.DOM, p.Axe, p.Probe, int(math.Round(100*sm.OtherShare)))
+	}
 	b.WriteString("## Field test: rules\n\n| Rule | scans | not assessable | decided without AI | findings | reviewed | precision | missed (checked) |\n|---|---|---|---|---|---|---|---|\n")
 	for _, m := range rules {
 		prec := "–"

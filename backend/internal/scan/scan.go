@@ -57,6 +57,8 @@ type Finding struct {
 	Position string
 	Box      *Box
 	AfterBox *Box // FX-1c: the element on Shot.AfterImage; nil = no visual preview
+	// Group is the ID of the group leader when the same element was found on several pages (RP-14); "" = alone.
+	Group string
 }
 
 // Box is a rectangle in CSS px of a page screenshot.

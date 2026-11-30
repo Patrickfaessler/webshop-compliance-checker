@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
@@ -140,11 +141,58 @@ func (s *Session) AnalyzeHTML(ctx context.Context, pageURL, htmlSrc string, time
 	return s.analyze(ctx, pageURL, htmlSrc, timeout, KeyboardOptions{}) // A5: the corpus always probes
 }
 
+// loaded is a rendered page whose tab is still open, so the keyboard probe can run later, in crawl order (C-7b).
+type loaded struct {
+	r     Rendered
+	sig   pageSignals // page type signals for the A5 sample (A5-5)
+	tctx  context.Context
+	close context.CancelFunc
+}
+
+// run loads a page, probes it if the plan says so, and closes its tab.
 func (s *Session) run(ctx context.Context, timeout time.Duration, target, displayURL string, plan *probePlan) (Rendered, error) {
+	l, err := s.load(ctx, timeout, target, displayURL)
+	if err != nil {
+		return Rendered{}, err
+	}
+	defer l.close()
+	if plan != nil && plan.decide != nil && (plan.accept == nil || plan.accept(l.r.FinalURL, l.r.Status)) {
+		if typ, ok := plan.decide(l.r.Page.URL, l.sig); ok {
+			l.probe(ctx, plan.presses, typ)
+		}
+	}
+	return l.r, nil
+}
+
+// probe runs the A5 keyboard probe in the page's tab with its own time budget (A5-9) and stores the result.
+// A failed probe keeps the page.
+func (l *loaded) probe(ctx context.Context, presses int, typ PageType) {
+	pctx, pcancel := context.WithTimeout(l.tctx, probeTimeout)
+	defer pcancel()
+	pstop := context.AfterFunc(ctx, pcancel)
+	defer pstop()
+	t0 := time.Now()
+	k, err := probeKeyboardIn(pctx, presses)
+	if err != nil {
+		log.Printf("crawler: keyboard probe on %s: %v", shortURL(l.r.Page.URL), err)
+		return
+	}
+	k.PageType = string(typ)
+	k.Duration = time.Since(t0)
+	l.r.Page.Timing.Probe = k.Duration
+	l.r.Page.Keyboard = k
+}
+
+// load renders one page in a new tab and leaves the tab open; the caller must call close.
+func (s *Session) load(ctx context.Context, timeout time.Duration, target, displayURL string) (_ *loaded, err error) {
 	// One tab per page. The listener is registered first: that also opens the tab. A timeout must not
 	// be set before the tab exists, so the time limit is applied to a child context afterwards.
 	tctx, tcancel := chromedp.NewContext(s.bctx)
-	defer tcancel()
+	defer func() {
+		if err != nil {
+			tcancel()
+		}
+	}()
 
 	var (
 		mu      sync.Mutex
@@ -167,7 +215,7 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 			}
 		}
 	}); err != nil {
-		return Rendered{}, fmt.Errorf("crawler: opening tab: %w", err)
+		return nil, fmt.Errorf("crawler: opening tab: %w", err)
 	}
 
 	rctx, rcancel := context.WithTimeout(tctx, timeout)
@@ -176,26 +224,40 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 	defer stop()
 
 	if _, err := chromedp.Call(rctx, network.Enable, network.EnableParams{}); err != nil {
-		return Rendered{}, fmt.Errorf("crawler: enabling network events: %w", err)
+		return nil, fmt.Errorf("crawler: enabling network events: %w", err)
 	}
 	if _, err := chromedp.Call(rctx, fetch.Enable, fetch.EnableParams{}); err != nil {
-		return Rendered{}, fmt.Errorf("crawler: enabling request interception: %w", err)
+		return nil, fmt.Errorf("crawler: enabling request interception: %w", err)
 	}
+	// C-7d: ask for the German version; shops otherwise choose by the scanner's IP
+	if _, err := chromedp.Call(rctx, network.SetExtraHTTPHeaders, network.SetExtraHTTPHeadersParams{
+		Headers: network.Headers{"Accept-Language": appfetch.AcceptLanguage}}); err != nil {
+		return nil, fmt.Errorf("crawler: setting Accept-Language: %w", err)
+	}
+	// C-5c, C-7b: several tabs are open at once; key events must reach this one even when it is not in front
+	if _, err := chromedp.Call(rctx, emulation.SetFocusEmulationEnabled, emulation.SetFocusEmulationEnabledParams{Enabled: true}); err != nil {
+		return nil, fmt.Errorf("crawler: enabling focus emulation: %w", err)
+	}
+	var tm rules.PageTiming // C-7a
+	mark := time.Now()
+	lap := func(d *time.Duration) { now := time.Now(); *d = now.Sub(mark); mark = now }
 	if err := chromedp.Do(rctx, chromedp.Navigate(target)); err != nil {
-		return Rendered{}, fmt.Errorf("crawler: navigating to %s: %w", shortURL(target), err)
+		return nil, fmt.Errorf("crawler: navigating to %s: %w", shortURL(target), err)
 	}
+	lap(&tm.Load)
 	// let scripts settle; cookie banners and similar usually render within this time
 	if err := chromedp.Do(rctx, chromedp.Sleep(700*time.Millisecond)); err != nil {
-		return Rendered{}, err
+		return nil, err
 	}
+	lap(&tm.Settle)
 
 	finalURL, err := chromedp.Run(rctx, chromedp.Location())
 	if err != nil {
-		return Rendered{}, fmt.Errorf("crawler: reading location: %w", err)
+		return nil, fmt.Errorf("crawler: reading location: %w", err)
 	}
 	docHTML, err := chromedp.Run(rctx, chromedp.Evaluate[string](`"<!DOCTYPE html>" + document.documentElement.outerHTML`))
 	if err != nil {
-		return Rendered{}, fmt.Errorf("crawler: reading DOM: %w", err)
+		return nil, fmt.Errorf("crawler: reading DOM: %w", err)
 	}
 	// C-6b/C-6c: text length and cookie overlay, read before axe touches the page; a failure only loses the hints
 	sig, err := chromedp.Run(rctx, chromedp.Evaluate[contentSignals](contentSignalsScript))
@@ -204,20 +266,22 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 	}
 	links, err := chromedp.Run(rctx, chromedp.Evaluate[[]string](`Array.from(document.querySelectorAll('a[href]')).map(a => a.href)`))
 	if err != nil {
-		return Rendered{}, fmt.Errorf("crawler: reading links: %w", err)
+		return nil, fmt.Errorf("crawler: reading links: %w", err)
 	}
+	lap(&tm.DOM)
 	if _, err := chromedp.Run(rctx, chromedp.Evaluate[chromedp.Void](axeSource)); err != nil {
-		return Rendered{}, fmt.Errorf("crawler: injecting axe-core: %w", err)
+		return nil, fmt.Errorf("crawler: injecting axe-core: %w", err)
 	}
 	axeOut, err := chromedp.Run(rctx, chromedp.Evaluate[string](axeRunScript(), chromedp.EvalAwaitPromise))
 	if err != nil {
-		return Rendered{}, fmt.Errorf("crawler: running axe-core: %w", err)
+		return nil, fmt.Errorf("crawler: running axe-core: %w", err)
 	}
 
 	report, err := parseAxe(axeOut)
 	if err != nil {
-		return Rendered{}, err
+		return nil, err
 	}
+	lap(&tm.Axe)
 	pageURL := finalURL
 	if displayURL != "" {
 		pageURL = displayURL
@@ -226,31 +290,18 @@ func (s *Session) run(ctx context.Context, timeout time.Duration, target, displa
 	st, hdr := status, headers
 	mu.Unlock()
 
-	// A5: the keyboard probe runs last, so it cannot change what the other rules see, and with its own
-	// time budget, so a slow probe never costs the page (A5-9).
-	var kb *rules.KeyboardReport
-	if plan != nil && plan.decide != nil && (plan.accept == nil || plan.accept(finalURL, st)) {
-		if typ, ok := plan.decide(pageURL, readSignals(rctx)); ok {
-			pctx, pcancel := context.WithTimeout(tctx, probeTimeout)
-			pstop := context.AfterFunc(ctx, pcancel)
-			t0 := time.Now()
-			if k, err := s.probeKeyboard(pctx, plan.presses); err != nil {
-				log.Printf("crawler: keyboard probe on %s: %v", shortURL(pageURL), err)
-			} else {
-				k.PageType = string(typ)
-				k.Duration = time.Since(t0)
-				kb = k
-			}
-			pstop()
-			pcancel()
-		}
-	}
-	return Rendered{
-		Page: rules.Page{URL: pageURL, HTML: docHTML, Axe: report, Keyboard: kb,
-			Empty: sig.TextLen < MinTextLen, Overlay: sig.Overlay, Headers: hdr},
-		Links:    links,
-		Status:   st,
-		FinalURL: finalURL,
+	// A5: the keyboard probe runs later (probe), so it cannot change what the other rules see
+	return &loaded{
+		r: Rendered{
+			Page: rules.Page{URL: pageURL, HTML: docHTML, Axe: report,
+				Empty: sig.TextLen < MinTextLen, Overlay: sig.Overlay, Headers: hdr, Timing: tm},
+			Links:    links,
+			Status:   st,
+			FinalURL: finalURL,
+		},
+		sig:   readSignals(rctx),
+		tctx:  tctx,
+		close: tcancel,
 	}, nil
 }
 
@@ -346,6 +397,9 @@ func normalizeLink(base, href string) (string, bool) {
 		return "", false
 	}
 	u.Fragment = ""
+	if !cleanQuery(u) { // C-7c
+		return "", false
+	}
 	switch ext := strings.ToLower(pathExt(u.Path)); ext {
 	case ".pdf", ".zip", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".mp4", ".mp3", ".css", ".js", ".xml", ".ico", ".woff", ".woff2":
 		return "", false

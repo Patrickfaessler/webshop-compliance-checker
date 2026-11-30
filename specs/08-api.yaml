@@ -202,6 +202,7 @@ components:
         explanationDe: { type: string }
         hasCrop: { type: boolean, description: 'true when GET …/findings/{findingId}/crop.jpg has an image' }
         hasAfterCrop: { type: boolean, description: 'true when GET …/findings/{findingId}/after.jpg has an image (FX-1c)' }
+        group: { type: string, description: 'id of the group leader when the same element was found on several pages (RP-14); absent = alone' }
         fix: { $ref: '#/components/schemas/Suggestion' }
     FindingDetail:
       allOf:

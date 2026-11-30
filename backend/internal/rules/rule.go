@@ -82,6 +82,17 @@ type Page struct {
 	// Headers are selected response headers of the document, lowercase keys (I1-3, I1-4: x-robots-tag,
 	// tdm-reservation, tdm-policy, content-usage). Only set by the browser crawler.
 	Headers map[string]string
+	// Timing is how long each crawl phase took on this page (C-7a); zero without the browser crawler. Not shown.
+	Timing PageTiming
+}
+
+// PageTiming are the crawl phases of one page (C-7a).
+type PageTiming struct {
+	Load   time.Duration // navigation until the load event
+	Settle time.Duration // fixed wait for scripts and banners
+	DOM    time.Duration // location, DOM, content signals, links
+	Axe    time.Duration // inject and run axe-core, parse the result
+	Probe  time.Duration // A5 keyboard probe; 0 = not probed
 }
 
 // KeyboardNode is one element found by the keyboard probe. Spec: specs/rules/A5-keyboard.md.

@@ -150,6 +150,7 @@ type findingJSON struct {
 	HasCrop       bool     `json:"hasCrop"`
 	HasAfterCrop  bool     `json:"hasAfterCrop"` // FX-1c
 	Fix           *fixJSON `json:"fix,omitempty"`
+	Group         string   `json:"group,omitempty"` // RP-14
 }
 
 // fixJSON is a suggested fix (08-api Suggestion). Origin is "template" until AI suggestions exist (D-3).
@@ -327,7 +328,7 @@ func (s *Server) getFindings(w http.ResponseWriter, r *http.Request) {
 		out.Findings = append(out.Findings, findingJSON{
 			ID: f.ID, RuleID: f.RuleID, Severity: string(f.Severity), URL: f.URL, SummaryDe: f.SummaryDe,
 			Selector: f.Selector, Snippet: f.Snippet, Sub: f.Sub, ExplanationDe: f.ExplanationDe,
-			HasCrop: report.HasCrop(sc, f), HasAfterCrop: report.HasAfterCrop(sc, f), Fix: toFixJSON(f.Fix),
+			HasCrop: report.HasCrop(sc, f), HasAfterCrop: report.HasAfterCrop(sc, f), Fix: toFixJSON(f.Fix), Group: f.Group,
 		})
 	}
 	writeJSON(w, http.StatusOK, out)

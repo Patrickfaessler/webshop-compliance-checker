@@ -222,6 +222,40 @@ void main() {
       expect(find.text("Daten als JSON"), findsOneWidget);
     });
 
+    // Spec: RP-14 — the same element on several pages is one tile with the page count.
+    testWidgets('repeated elements are grouped', (tester) async {
+      tester.view.physicalSize = const Size(900, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Finding f(String id, String url, String? group) => Finding(
+          id: id,
+          ruleId: 'A3',
+          severity: 'critical',
+          url: url,
+          summaryDe: 'Suchfeld ohne Beschriftung',
+          group: group);
+      final api = FakeApi(
+        statuses: [statusOf('new123', 'done', score: 50)],
+        findings: ScanFindings(ruleResults: const [], findings: [
+          f('g1', 'https://shop.at/', 'g1'),
+          f('g2', 'https://shop.at/a', 'g1'),
+          f('g3', 'https://shop.at/b', 'g1'),
+          const Finding(
+              id: 'x',
+              ruleId: 'A6',
+              severity: 'notice',
+              url: 'https://shop.at/',
+              summaryDe: 'Sprache fehlt.'),
+        ]),
+      );
+      await openResult(tester, api);
+      await tester.pumpAndSettle();
+      expect(find.text('Gefundene Probleme (2 Elemente, 4 Fundstellen)'),
+          findsOneWidget);
+      expect(find.text('Suchfeld ohne Beschriftung'), findsOneWidget);
+      expect(find.text('Gleiches Element auf 3 Seiten'), findsOneWidget);
+    });
+
     // Spec: RP-6, A5-7 — the result page names the A5 mode and shows rule notes.
     testWidgets('A5 mode line and rule note', (tester) async {
       tester.view.physicalSize = const Size(900, 3000);

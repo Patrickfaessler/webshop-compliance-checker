@@ -111,7 +111,9 @@ type Result struct {
 	Panic        string    `json:"panic,omitempty"`
 	PagesScanned int       `json:"pagesScanned"`
 	// C-5 "measure first": A5 keyboard probe time per probed page, in crawl order
-	ProbeSec       []float64     `json:"probeSec"`
+	ProbeSec []float64 `json:"probeSec"`
+	// C-7a: crawl phases per crawled page, in crawl order
+	Phases         []Phases      `json:"phases"`
 	DetectedSystem string        `json:"detectedSystem,omitempty"`
 	IsShop         bool          `json:"isShop"`
 	NotesDe        []string      `json:"notesDe,omitempty"`
@@ -125,7 +127,7 @@ func Scan(ctx context.Context, r *worker.Runner, shop Shop, validate func(contex
 	now func() time.Time) (res Result, sc scan.Scan) {
 	start := now()
 	res = Result{Format: "fieldtest-result", Version: 1, Shop: shop, Date: start.Format("2006-01-02"), StartedAt: start,
-		Rules: []RuleOutcome{}, Findings: []FindingRef{}, ProbeSec: []float64{}}
+		Rules: []RuleOutcome{}, Findings: []FindingRef{}, ProbeSec: []float64{}, Phases: []Phases{}}
 	defer func() { res.RuntimeSec = now().Sub(start).Seconds() }()
 
 	if err := validate(ctx, shop.URL); err != nil {
@@ -151,7 +153,7 @@ func Scan(ctx context.Context, r *worker.Runner, shop Shop, validate func(contex
 			}
 		}()
 		rr := *r // observe the crawled pages without changing the shared runner
-		rr.Source = probeTimer{src: r.Source, out: &res.ProbeSec}
+		rr.Source = pageTimer{src: r.Source, res: &res}
 		rr.Run(ctx, worker.Job{ScanID: id})
 	}()
 	sc, _ = r.Store.Get(id)
@@ -175,18 +177,30 @@ func fill(res *Result, sc scan.Scan) {
 	}
 }
 
-// probeTimer records the keyboard probe time of every crawled page (C-5).
-type probeTimer struct {
-	src worker.PageSource
-	out *[]float64
+// Phases are the crawl phases of one page in seconds (C-7a).
+type Phases struct {
+	Load   float64 `json:"load"`
+	Settle float64 `json:"settle"`
+	DOM    float64 `json:"dom"`
+	Axe    float64 `json:"axe"`
+	Probe  float64 `json:"probe"`
 }
 
-func (p probeTimer) Pages(ctx context.Context, startURL string, kb crawler.KeyboardOptions, progress func(int, int)) (worker.Crawled, error) {
+// pageTimer records the keyboard probe time (C-5) and the phase timing (C-7a) of every crawled page.
+type pageTimer struct {
+	src worker.PageSource
+	res *Result
+}
+
+func (p pageTimer) Pages(ctx context.Context, startURL string, kb crawler.KeyboardOptions, progress func(int, int)) (worker.Crawled, error) {
 	c, err := p.src.Pages(ctx, startURL, kb, progress)
 	for _, pg := range c.Pages {
 		if pg.Keyboard != nil {
-			*p.out = append(*p.out, pg.Keyboard.Duration.Seconds())
+			p.res.ProbeSec = append(p.res.ProbeSec, pg.Keyboard.Duration.Seconds())
 		}
+		t := pg.Timing
+		p.res.Phases = append(p.res.Phases, Phases{Load: t.Load.Seconds(), Settle: t.Settle.Seconds(), DOM: t.DOM.Seconds(),
+			Axe: t.Axe.Seconds(), Probe: t.Probe.Seconds()})
 	}
 	return c, err
 }

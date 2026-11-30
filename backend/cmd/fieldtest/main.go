@@ -70,9 +70,12 @@ func main() {
 	validate := func(ctx context.Context, raw string) error { _, _, err := policy.Validate(ctx, raw, nil); return err }
 	cr := &crawler.Crawler{ExecPath: path, NoSandbox: os.Getenv("CHROME_NO_SANDBOX") == "1", Validate: validate}
 	store := scan.NewMemoryStore()
+	opt := crawler.DefaultOptions()
+	opt.Parallel = crawler.ParallelTabs(os.Getenv("CRAWL_PARALLEL")) // C-7b
+	log.Printf("crawl: %d tabs in parallel", opt.Parallel)
 	runner := &worker.Runner{
 		Store: store, Rules: ruleset.All(), Timeout: 5 * time.Minute, TimeoutAllPages: 10 * time.Minute,
-		Source: worker.CrawlSource{Crawler: cr, Options: crawler.DefaultOptions(), Robots: fetcher},
+		Source: worker.CrawlSource{Crawler: cr, Options: opt, Robots: fetcher},
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)

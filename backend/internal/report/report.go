@@ -133,6 +133,7 @@ type Finding struct {
 	// ExplanationDe and Fix come from the rule (F8, RP-13).
 	ExplanationDe string `json:"explanationDe,omitempty"`
 	Fix           *Fix   `json:"fix,omitempty"`
+	Group         string `json:"group,omitempty"` // RP-14: ID of the group leader, same element on several pages
 }
 
 // Fix is a suggested fix; Origin is "template" until AI suggestions exist (D-3).
@@ -182,7 +183,7 @@ func Build(sc scan.Scan, metas map[string]rules.Meta, now time.Time) (Report, er
 		rf := Finding{
 			ID: f.ID, RuleID: f.RuleID, Severity: string(f.Severity), URL: f.URL, Selector: f.Selector,
 			Snippet: f.Snippet, Sub: f.Sub, SummaryDe: f.SummaryDe, Position: f.Position,
-			ExplanationDe: f.ExplanationDe,
+			ExplanationDe: f.ExplanationDe, Group: f.Group,
 		}
 		if f.Fix != nil {
 			rf.Fix = &Fix{Origin: "template", TextDe: f.Fix.TextDe, Code: f.Fix.Code, NoteDe: f.Fix.NoteDe, After: f.Fix.After, WhereDe: f.Fix.WhereDe}

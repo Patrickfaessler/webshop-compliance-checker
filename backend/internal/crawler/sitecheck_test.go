@@ -74,6 +74,16 @@ func TestBlockedMessages(t *testing.T) {
 
 func crawlOrSkip(t *testing.T, h http.Handler, robots string) (Result, error, *httptest.Server) {
 	t.Helper()
+	return crawlWith(t, h, robots, "/")
+}
+
+func crawlOrSkipAt(t *testing.T, h http.Handler, path string) (Result, error, *httptest.Server) {
+	t.Helper()
+	return crawlWith(t, h, "", path)
+}
+
+func crawlWith(t *testing.T, h http.Handler, robots, path string) (Result, error, *httptest.Server) {
+	t.Helper()
 	if _, err := FindBrowser(""); err != nil {
 		t.Skip("no browser installed")
 	}
@@ -82,7 +92,7 @@ func crawlOrSkip(t *testing.T, h http.Handler, robots string) (Result, error, *h
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	t.Cleanup(cancel)
 	opt := Options{MaxPages: 5, MaxDepth: 2, PageTimeout: 20 * time.Second, MinInterval: 10 * time.Millisecond}
-	res, err := (&Crawler{Validate: allowLoopback}).Crawl(ctx, srv.URL+"/", opt, fakeGetter{robots}, nil)
+	res, err := (&Crawler{Validate: allowLoopback}).Crawl(ctx, srv.URL+path, opt, fakeGetter{robots}, nil)
 	return res, err, srv
 }
 
@@ -207,5 +217,34 @@ func TestCrawlFlagsEmptyAndOverlay(t *testing.T) {
 	}
 	if full.Empty || !full.Overlay {
 		t.Errorf("full page: empty=%v overlay=%v, want overlay only", full.Empty, full.Overlay)
+	}
+}
+
+// Spec: C-7a — every crawled page carries its phase timing.
+func TestCrawlRecordsPhaseTiming(t *testing.T) {
+	res, err, _ := crawlOrSkip(t, htmlPage(strings.Repeat("<p>Tee und Kräuter.</p>", 10)), "")
+	if err != nil {
+		t.Skipf("crawl failed (browser problem?): %v", err)
+	}
+	tm := res.Pages[0].Timing
+	if tm.Load <= 0 || tm.Settle < 600*time.Millisecond || tm.Axe <= 0 {
+		t.Errorf("timing = %+v", tm)
+	}
+}
+
+// Spec: C-7d — the browser asks for the German version.
+func TestCrawlSendsAcceptLanguage(t *testing.T) {
+	var got string
+	_, err, _ := crawlOrSkip(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			got = r.Header.Get("Accept-Language")
+		}
+		htmlPage(strings.Repeat("Tee und Kräuter. ", 10))(w, r)
+	}), "")
+	if err != nil {
+		t.Skipf("crawl failed (browser problem?): %v", err)
+	}
+	if !strings.HasPrefix(got, "de-DE") {
+		t.Errorf("Accept-Language = %q", got)
 	}
 }

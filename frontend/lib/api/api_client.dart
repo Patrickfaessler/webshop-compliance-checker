@@ -192,6 +192,7 @@ class Finding {
       this.explanationDe = '',
       this.hasCrop = false,
       this.hasAfterCrop = false,
+      this.group,
       this.fix});
 
   final String id;
@@ -207,6 +208,9 @@ class Finding {
   final String explanationDe;
   final bool hasCrop;
   final bool hasAfterCrop; // FX-1c
+
+  /// Id of the group leader when the same element was found on several pages (RP-14); null = alone.
+  final String? group;
   final FindingFix? fix;
 
   factory Finding.fromJson(Map<String, dynamic> j) => Finding(
@@ -221,6 +225,7 @@ class Finding {
         explanationDe: (j['explanationDe'] as String?) ?? '',
         hasCrop: (j['hasCrop'] as bool?) ?? false,
         hasAfterCrop: (j['hasAfterCrop'] as bool?) ?? false,
+        group: j['group'] as String?,
         fix: j['fix'] is Map<String, dynamic>
             ? FindingFix.fromJson(j['fix'] as Map<String, dynamic>)
             : null,
