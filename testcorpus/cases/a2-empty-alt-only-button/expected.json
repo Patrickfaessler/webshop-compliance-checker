@@ -1,0 +1,1 @@
+{"spec": ["A2-2"], "kind": "defect", "source": "fieldtest-1 W3", "expect": {"A2": "failed"}, "pending": "W3 A2 Logic step 2"}

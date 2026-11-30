@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Startseite</title></head>
+<body><header><nav><a href="/tassen">Tassen</a> <a href="/teller">Teller</a></nav></header>
+<main><h1>Lindenhof Keramik</h1>
+<div id="banner"><a href="/angebot-1" id="slide">Angebot der Woche</a></div>
+<p>Handgemachte Keramik.</p></main>
+<footer><a href="/impressum">Impressum</a> <a href="/datenschutz">Datenschutz</a> <a href="/agb">AGB</a></footer>
+<script>
+// a common "no outline on click" hack: the banner link blurs itself, so focus is on <body> in the middle of the page
+document.getElementById("slide").addEventListener("focus", function () { this.blur(); });
+</script>
+</body></html>

@@ -1,0 +1,1 @@
+{"spec": ["R2-3"], "kind": "defect", "source": "fieldtest-1 W6", "expect": {"R2": "failed"}, "pending": "W6 R2 retention marker"}
