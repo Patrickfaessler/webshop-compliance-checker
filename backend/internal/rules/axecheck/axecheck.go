@@ -33,6 +33,9 @@ func Check(ids []string, in rules.Input, fix FixFunc) rules.Result {
 				continue
 			}
 			for _, n := range v.Nodes {
+				if n.Hidden { // W1: not rendered, e.g. an <img> fallback inside <video>
+					continue
+				}
 				f := rules.Finding{PageURL: p.URL, Selector: n.Selector, Snippet: n.HTML, Sub: v.ID}
 				if fix != nil {
 					f.Fix = fix(p, n)

@@ -9,6 +9,8 @@
 1. axe-core `image-alt`, `input-image-alt`, `area-alt`, `svg-img-alt`.
 2. `alt=""` is valid only for decorative images (`role="presentation"`/`aria-hidden`) or when the image is inside a link/button that already has text.
 3. Alt that equals the file name (e.g. `IMG_1234.jpg`) → violation (algorithmic filename pattern).
+4. Images the browser does not render are not judged: fallback content of `<video>`/`<audio>`/`<object>`, inside
+   `<template>`, a closed `<dialog>` or a `display:none` region (C-8, fieldtest-1 W1).
 
 ## Result mapping
 passed / failed / not_applicable as for A1; no `not_assessable` case.

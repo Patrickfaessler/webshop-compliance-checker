@@ -21,6 +21,7 @@ import (
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
+	"compliancechecker/internal/domutil"
 	appfetch "compliancechecker/internal/fetch"
 	"compliancechecker/internal/rules"
 	"compliancechecker/internal/ssrf"
@@ -255,6 +256,8 @@ func (s *Session) load(ctx context.Context, timeout time.Duration, target, displ
 	if err != nil {
 		return nil, fmt.Errorf("crawler: reading location: %w", err)
 	}
+	// W1: mark elements the browser does not render, before the DOM is read and axe runs; a failure only loses the marks
+	_, _ = chromedp.Run(rctx, chromedp.Evaluate[int](markHiddenScript))
 	docHTML, err := chromedp.Run(rctx, chromedp.Evaluate[string](`"<!DOCTYPE html>" + document.documentElement.outerHTML`))
 	if err != nil {
 		return nil, fmt.Errorf("crawler: reading DOM: %w", err)
@@ -373,7 +376,8 @@ func parseAxe(raw string) (*rules.AxeReport, error) {
 		for _, r := range in {
 			ar := rules.AxeResult{ID: r.ID}
 			for _, n := range r.Nodes {
-				ar.Nodes = append(ar.Nodes, rules.AxeNode{Selector: n.Selector, HTML: n.HTML, Data: n.Data})
+				h, hidden := domutil.StripHiddenMark(n.HTML)
+				ar.Nodes = append(ar.Nodes, rules.AxeNode{Selector: n.Selector, HTML: h, Data: n.Data, Hidden: hidden})
 			}
 			out = append(out, ar)
 		}
@@ -414,3 +418,19 @@ func pathExt(p string) string {
 	}
 	return p[i:]
 }
+
+// markHiddenScript marks the elements the rules look at that the browser does not render (no box: display:none on
+// them or an ancestor, closed <dialog>/<details>, fallback content of <video>/<audio>; or visibility:hidden) with
+// data-wcc-hidden="1" (W1, specs/05-crawler.md C-8). Elements without a box that are still shown (<area>) are not
+// in the list. Returns the number of marked elements.
+const markHiddenScript = `(() => {
+  const SEL = 'img,svg,input,select,textarea,button,a[href],h1,h2,h3,h4,h5,h6,[role],iframe,video,audio,object';
+  let n = 0;
+  document.querySelectorAll(SEL).forEach(el => {
+    // fallback content of media elements is never shown, but checkVisibility() reports it as visible
+    const fallback = !!(el.parentElement && el.parentElement.closest("video,audio,object"));
+    const shown = !fallback && (el.checkVisibility ? el.checkVisibility({visibilityProperty: true}) : el.getClientRects().length > 0);
+    if (!shown) { el.setAttribute("` + domutil.HiddenMark + `", "1"); n++; }
+  });
+  return n;
+})()`

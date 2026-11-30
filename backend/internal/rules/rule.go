@@ -129,6 +129,8 @@ type AxeNode struct {
 	Selector string
 	HTML     string
 	Data     map[string]any // check data, e.g. contrast ratio and colours
+	// Hidden: the browser does not render the element (W1 mark); rules drop such nodes
+	Hidden bool
 }
 
 // Input is what a rule receives. It grows as crawler features land

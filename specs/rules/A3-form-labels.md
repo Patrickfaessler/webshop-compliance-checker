@@ -8,6 +8,8 @@
 ## Logic
 1. axe-core `label`, `select-name`, `aria-input-field-name`.
 2. Accessible name from `<label for>`, wrapping label, `aria-label` or `aria-labelledby`. `placeholder` alone is not enough.
+3. Fields inside `<template>` are not judged (not part of the document). Fields that are only hidden until a click
+   (collapsed filter box, closed dialog) **are** judged: they need a label once shown (C-8, fieldtest-1 W1).
 
 ## Result mapping
 passed / failed / not_applicable.

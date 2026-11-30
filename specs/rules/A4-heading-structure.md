@@ -8,7 +8,8 @@
 ## Logic
 1. Collect `h1`–`h6` and `role=heading[aria-level]` in document order.
 2. Violation if: no `h1`; more than one `h1`; a level jumps down by more than one (e.g. `h2` → `h4`); a heading is empty.
-3. Headings hidden from all users (`display:none`) are ignored.
+3. Headings the browser does not render are ignored: hidden from all users (`display:none`, also by stylesheet
+   class), inside `<template>`, a closed `<dialog>` or modal (C-8, fieldtest-1 W1).
 
 ## Result mapping
 passed / failed. A page with no headings at all fails (no `h1`).

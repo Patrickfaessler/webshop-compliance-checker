@@ -62,6 +62,9 @@ func fileNameFindings(p rules.Page) []rules.Finding {
 		if !domutil.IsElement(n, "img") {
 			return true
 		}
+		if domutil.NotRendered(n) { // W1
+			return false
+		}
 		alt, ok := domutil.Attr(n, "alt")
 		alt = strings.TrimSpace(alt)
 		if ok && alt != "" && (fileNameAlt.MatchString(alt) || cameraAlt.MatchString(alt)) {
