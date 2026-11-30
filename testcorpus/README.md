@@ -23,6 +23,7 @@ cases/a6-missing-lang/
 - `kind`: `defect` (planted defect) or `clean` (counter-example, must not be reported).
 - `expect`: rule ID → `passed | failed | not_applicable | not_assessable`. Rules not listed are not checked for this case.
 - Optional `llm`: fixture responses the fake LLM returns (for fallback tests).
+- Optional `noteContains`: rule ID → text the rule's German note must contain.
 - Optional `noteNotContains`: rule ID → text the rule's German note must not contain (a wrong note is a false alarm too).
 - Optional `pending`: the work item that will fix the case (T-4e "red first"). A pending case that fails is only
   logged; a pending case that passes fails the test, so the marker is removed together with the fix.

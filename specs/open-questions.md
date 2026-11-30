@@ -41,3 +41,11 @@ Availability of domains and trademarks is **not** checked.
 | **Barrierefrei.shop** | descriptive; narrow (accessibility only) |
 
 Suggestion: **Lupe** or **CartCheck**. Pick one, then replace "working title" in the specs and `README.md`.
+
+## A1: pseudo-element backgrounds (2026-11-30, fieldtest-1 W4)
+axe gives up (`incomplete`, `pseudoContent`) on every text whose ancestor has a `::before`/`::after` with a
+background, even when that pseudo-element is a small bar far from the text. One field-test shop was not assessable on
+all 50 pages for this reason. Options: (a) keep `not_assessable` + note (current); (b) own check whether the
+pseudo-element's box overlaps the text and, if not, re-run axe with `ignorePseudo` for those nodes; (c) `ignorePseudo`
+everywhere (rejected: buttons drawing their background with `::before` become false alarms). Recommendation: (b),
+measured on the corpus first.

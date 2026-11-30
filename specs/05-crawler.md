@@ -157,6 +157,10 @@ In the field test this made up most A4 false alarms (e.g. 174 empty headings fro
   label then (a field test finding was a real defect of this kind).
 - Pages are judged in their initial state at the crawl viewport (see `open-questions.md`, viewport).
 
+- **C-8a Animations (2026-11-30, W4):** after the settle wait the crawler waits until every running animation with a
+  finite end has finished, at most 1.5 s; infinite animations (spinners, marquees) are ignored. Before C-8a a consent
+  banner fading in was measured half transparent and its text reported as low contrast.
+
 ## Our own bot (C-BOT, 2026-11-28)
 
 - Product token `ComplianceCheckerBot`; User-Agent `ComplianceCheckerBot/0.2 (+<info URL>; …, no AI training)`. The info

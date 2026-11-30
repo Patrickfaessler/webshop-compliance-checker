@@ -250,6 +250,9 @@ func (s *Session) load(ctx context.Context, timeout time.Duration, target, displ
 	if err := chromedp.Do(rctx, chromedp.Sleep(700*time.Millisecond)); err != nil {
 		return nil, err
 	}
+	// W4: let finite animations end (a fading-in cookie banner measured half transparent gave false contrast
+	// findings); infinite ones (spinners) are ignored; at most animationWait; a failure only loses the wait
+	_, _ = chromedp.Run(rctx, chromedp.Evaluate[bool](animationWaitScript, chromedp.EvalAwaitPromise))
 	lap(&tm.Settle)
 
 	finalURL, err := chromedp.Run(rctx, chromedp.Location())
@@ -433,4 +436,18 @@ const markHiddenScript = `(() => {
     if (!shown) { el.setAttribute("` + domutil.HiddenMark + `", "1"); n++; }
   });
   return n;
+})()`
+
+// animationWait caps the wait for running animations before the DOM is read and axe runs (W4, C-1).
+const animationWait = 1500 * time.Millisecond
+
+// animationWaitScript resolves when every running finite animation has finished or after animationWait.
+var animationWaitScript = `(() => {
+  const finite = a => { try { const t = a.effect && a.effect.getComputedTiming(); return a.playState === "running" && t && isFinite(t.endTime); } catch (e) { return false; } };
+  const list = document.getAnimations ? document.getAnimations().filter(finite) : [];
+  if (!list.length) return Promise.resolve(true);
+  return Promise.race([
+    Promise.all(list.map(a => a.finished.catch(() => null))).then(() => true),
+    new Promise(r => setTimeout(() => r(false), ` + fmt.Sprint(animationWait.Milliseconds()) + `)),
+  ]);
 })()`
