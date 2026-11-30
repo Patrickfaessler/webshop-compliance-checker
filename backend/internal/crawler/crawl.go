@@ -278,7 +278,7 @@ func (c *Crawler) Crawl(ctx context.Context, startURL string, opt Options, robot
 		}
 		canonical, alternates := headLinks(r.FinalURL, r.Page.HTML)
 		if len(res.Pages) == 0 {
-			locales = otherLocales(r.FinalURL, alternates, same)
+			locales = otherLocales(r.FinalURL, canonical, htmlLang(r.Page.HTML), alternates, same)
 			startKey = pageKey(r.FinalURL)
 		}
 		keys := []string{pageKey(r.FinalURL)}
