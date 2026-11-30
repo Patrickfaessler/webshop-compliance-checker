@@ -29,6 +29,8 @@ type htmlView struct {
 	PagesScanned                                              int
 	KeyboardDe                                                string   // A5 mode line (RP-6)
 	KeyboardPages                                             []string // probed pages
+	ShopSystem                                                string   // C-6f
+	NotesDe                                                   []string // C-6 hints about the crawl
 	ScoreText                                                 string
 	Counts                                                    []countView
 	Disclaimer                                                string
@@ -86,6 +88,7 @@ func (r Report) HTML() ([]byte, error) {
 		CreatedDe: dateTimeDe(r.Scan.CreatedAt), GeneratedDe: dateTimeDe(r.GeneratedAt),
 		PagesScanned: r.Scan.PagesScanned, Disclaimer: r.DisclaimerDe, FindingCount: len(r.Findings),
 		KeyboardDe: r.KeyboardLineDe(), KeyboardPages: r.Scan.KeyboardPages,
+		ShopSystem: r.Scan.ShopSystem, NotesDe: r.Scan.NotesDe,
 	}
 	v.StatusDe = "abgeschlossen"
 	if r.Scan.Status == "incomplete" {

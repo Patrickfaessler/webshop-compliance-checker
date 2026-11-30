@@ -23,8 +23,8 @@ import (
 
 type fakeSource struct{ html string }
 
-func (f fakeSource) Pages(_ context.Context, u string, _ crawler.KeyboardOptions, _ func(done, total int)) ([]rules.Page, bool, error) {
-	return []rules.Page{{URL: u, HTML: f.html}}, false, nil
+func (f fakeSource) Pages(_ context.Context, u string, _ crawler.KeyboardOptions, _ func(done, total int)) (worker.Crawled, error) {
+	return worker.Crawled{Pages: []rules.Page{{URL: u, HTML: f.html}}}, nil
 }
 
 func lookup(_ context.Context, host string) ([]netip.Addr, error) {

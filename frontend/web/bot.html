@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComplianceCheckerBot – Informationen für Website-Betreiber</title>
+<style>
+  body { font: 1rem/1.6 system-ui, Arial, sans-serif; color: #1a1a1a; background: #fff; margin: 0; }
+  main { max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  h1 { font-size: 1.6rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  pre { background: #f3f3f3; border: 1px solid #ccc; border-radius: 4px; padding: .75rem; overflow-x: auto; }
+  code { font-family: ui-monospace, Consolas, monospace; }
+  a { color: #0645ad; }
+  a:focus-visible { outline: 3px solid #b35900; outline-offset: 2px; }
+  hr { margin: 2.5rem 0; border: 0; border-top: 1px solid #ccc; }
+</style>
+</head>
+<body>
+<main>
+<h1>ComplianceCheckerBot</h1>
+<p>Dieser Bot gehört zum Webshop-Check, einem studentischen Projekt (Software-Praktikum). Er prüft Webshops
+auf Barrierefreiheit (WCAG 2.1 AA) und auf Pflichtangaben nach EU-Recht – und zwar <strong>nur, wenn jemand
+die Prüfung einer Adresse ausdrücklich startet</strong>. Er durchsucht das Web nicht von sich aus.</p>
+
+<h2>Was der Bot tut</h2>
+<ul>
+  <li>Er lädt höchstens 50 öffentliche Seiten einer Website, höchstens 2 Anfragen pro Sekunde.</li>
+  <li>Er füllt keine Formulare aus, legt nichts in den Warenkorb und schickt keine Bestellungen ab.</li>
+  <li>Er umgeht keinen Bot-Schutz und keine CAPTCHAs; eine gesperrte Seite wird als „nicht prüfbar“ gemeldet.</li>
+  <li>Die Ergebnisse werden nur im Arbeitsspeicher gehalten und nach einer Stunde gelöscht.</li>
+  <li>Inhalte werden <strong>nicht</strong> zum Training von KI-Modellen verwendet.</li>
+</ul>
+
+<h2>Bot aussperren</h2>
+<p>Der Bot hält sich an die <code>robots.txt</code> (RFC 9309). Er nutzt die Gruppe für
+<code>ComplianceCheckerBot</code>, sonst die Gruppe für <code>*</code>. So sperren Sie ihn ganz aus:</p>
+<pre><code>User-agent: ComplianceCheckerBot
+Disallow: /</code></pre>
+<p>User-Agent: <code>ComplianceCheckerBot/0.2 (+https://check.patrick-faessler.dev/bot.html; …)</code></p>
+
+<h2>Kontakt</h2>
+<p>Fragen oder Probleme mit dem Bot: bitte ein Issue im
+<a href="https://github.com/Patrickfaessler/webshop-compliance-checker/issues">Projekt-Repository auf GitHub</a> anlegen.</p>
+
+<hr>
+
+<section lang="en">
+<h2>English</h2>
+<p>ComplianceCheckerBot belongs to a student project that checks web shops for accessibility (WCAG 2.1 AA) and
+EU e-commerce information duties. It only visits a site when a person starts a check for that address; it does not
+crawl the web on its own. At most 50 public pages per check, at most 2 requests per second, no forms submitted, no
+bot protection bypassed, results kept in memory for one hour, <strong>no AI training</strong>.</p>
+<p>It obeys <code>robots.txt</code>: the group for <code>ComplianceCheckerBot</code>, else <code>*</code>.
+To block it: <code>User-agent: ComplianceCheckerBot</code> / <code>Disallow: /</code>.
+Contact: open an issue in the
+<a href="https://github.com/Patrickfaessler/webshop-compliance-checker/issues">GitHub repository</a>.</p>
+</section>
+</main>
+</body>
+</html>

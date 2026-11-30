@@ -18,10 +18,12 @@ class ScanStatus {
     this.keyboardAllPages = false,
     this.keyboardMaxPresses = 200,
     this.keyboardPagesProbed = 0,
+    this.shopSystem,
+    this.notesDe = const [],
   });
 
   final String id;
-  final String status; // queued | running | done | incomplete | failed
+  final String status; // queued | running | done | incomplete | failed | blocked
   final int pagesDone;
   final int pagesTotal;
   final int? score;
@@ -34,8 +36,15 @@ class ScanStatus {
   final int keyboardMaxPresses;
   final int keyboardPagesProbed;
 
+  /// C-6: detected shop system ("" / null = unknown) and German hints about the crawl.
+  final String? shopSystem;
+  final List<String> notesDe;
+
   bool get isFinished =>
-      status == 'done' || status == 'incomplete' || status == 'failed';
+      status == 'done' ||
+      status == 'incomplete' ||
+      status == 'failed' ||
+      status == 'blocked';
   bool get hasResults => status == 'done' || status == 'incomplete';
 
   factory ScanStatus.fromJson(Map<String, dynamic> j) => ScanStatus(
@@ -52,6 +61,8 @@ class ScanStatus {
         keyboardAllPages: (j['keyboardAllPages'] as bool?) ?? false,
         keyboardMaxPresses: (j['keyboardMaxPresses'] as num?)?.toInt() ?? 200,
         keyboardPagesProbed: (j['keyboardPagesProbed'] as num?)?.toInt() ?? 0,
+        shopSystem: j['shopSystem'] as String?,
+        notesDe: ((j['notesDe'] as List?) ?? const []).cast<String>(),
       );
 }
 

@@ -66,6 +66,11 @@ type ScanInfo struct {
 	KeyboardAllPages   bool     `json:"keyboardAllPages"`
 	KeyboardMaxPresses int      `json:"keyboardMaxPresses"`
 	KeyboardPages      []string `json:"keyboardPages"`
+	// C-6: shop system, shop signals, host after a same-site redirect, German hints about the crawl
+	ShopSystem  string   `json:"shopSystem,omitempty"`
+	IsShop      bool     `json:"isShop"`
+	ScannedHost string   `json:"scannedHost,omitempty"`
+	NotesDe     []string `json:"notesDe"`
 }
 
 type RuleResult struct {
@@ -114,6 +119,8 @@ func Build(sc scan.Scan, metas map[string]rules.Meta, now time.Time) (Report, er
 			Status: string(sc.Status), Score: sc.Score, PagesScanned: sc.PagesDone, CreatedAt: sc.CreatedAt.UTC(),
 			KeyboardAllPages: sc.KeyboardAllPages, KeyboardMaxPresses: sc.KeyboardMaxPresses,
 			KeyboardPages: append([]string{}, sc.KeyboardPages...),
+			ShopSystem:    sc.ShopSystem, IsShop: sc.IsShop, ScannedHost: sc.ScannedHost,
+			NotesDe: append([]string{}, sc.NotesDe...),
 		},
 		RuleResults: []RuleResult{},
 		Findings:    []Finding{},

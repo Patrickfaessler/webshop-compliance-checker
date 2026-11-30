@@ -256,3 +256,40 @@ func TestReportKeyboardModeLine(t *testing.T) {
 		}
 	}
 }
+
+// Spec: C-6, C-6f — shop system and crawl hints are in the HTML and JSON report.
+func TestReportSiteNotes(t *testing.T) {
+	sc := visualScan(t)
+	sc.ShopSystem, sc.IsShop = "Shopware", true
+	sc.NotesDe = []string{"Ein Cookie-Banner überdeckte die Seite (1 Seite)."}
+	r, err := Build(sc, metas, t0.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := r.HTML()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Shopware (automatisch erkannt)", "Hinweise zur Prüfung", "Cookie-Banner überdeckte"} {
+		if !strings.Contains(string(h), want) {
+			t.Errorf("HTML misses %q", want)
+		}
+	}
+	j, err := r.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Scan struct {
+			ShopSystem string
+			IsShop     bool
+			NotesDe    []string
+		}
+	}
+	if err := json.Unmarshal(j, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Scan.ShopSystem != "Shopware" || !got.Scan.IsShop || len(got.Scan.NotesDe) != 1 {
+		t.Errorf("JSON scan = %+v", got.Scan)
+	}
+}

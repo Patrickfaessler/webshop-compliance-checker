@@ -50,6 +50,7 @@ services:
       # Real client IP for rate limits comes from Traefik (C-RL-PROXY). Must match the network subnet below.
       TRUSTED_PROXIES: ${PROXY_SUBNET:-172.31.250.0/24}
       RATE_LIMIT_PER_HOUR: ${RATE_LIMIT_PER_HOUR:-3}
+      BOT_INFO_URL: ${BOT_INFO_URL:-https://check.${DOMAIN}/bot.html} # C-BOT: contact URL in the User-Agent
       # Never set ALLOW_LOOPBACK_TARGETS here (C-SSRF-DEV is for local testing only).
     labels:
       - traefik.enable=true

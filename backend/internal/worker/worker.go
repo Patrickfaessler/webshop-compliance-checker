@@ -4,6 +4,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -12,15 +13,24 @@ import (
 	"compliancechecker/internal/rules"
 	"compliancechecker/internal/scan"
 	"compliancechecker/internal/scoring"
+	"compliancechecker/internal/shopsys"
 )
 
 // PageSource delivers the pages of a scan. Implementations: CrawlSource (browser, up to 50 pages)
 // and FetchSource (start page only, no browser). Tests use a fake.
 type PageSource interface {
-	// Pages returns the pages found. incomplete is true if the time limit stopped the crawl.
-	// progress may be nil.
-	// kb selects the A5 keyboard probe mode and Tab limit.
-	Pages(ctx context.Context, startURL string, kb crawler.KeyboardOptions, progress func(done, total int)) (pages []rules.Page, incomplete bool, err error)
+	// Pages returns the pages found; Incomplete is true if the time limit stopped the crawl.
+	// progress may be nil. kb selects the A5 keyboard probe mode and Tab limit.
+	// A *crawler.BlockedError means the site cannot be scanned (C-6a, C-6e, C-BOT).
+	Pages(ctx context.Context, startURL string, kb crawler.KeyboardOptions, progress func(done, total int)) (Crawled, error)
+}
+
+// Crawled is what a PageSource delivers.
+type Crawled struct {
+	Pages      []rules.Page
+	Incomplete bool
+	Challenged int    // pages skipped because they returned a bot-protection page (C-6a)
+	Host       string // host scanned after a same-site redirect of the start page (C-6e); "" = start host
 }
 
 // Job identifies a scan to run and the rate-limit key to release afterwards.
@@ -90,13 +100,23 @@ func (r *Runner) Run(ctx context.Context, job Job) {
 		r.Store.Update(job.ScanID, func(s *scan.Scan) { s.PagesDone, s.PagesTotal = done, total })
 	}
 	kb := crawler.KeyboardOptions{AllPages: s.KeyboardAllPages, MaxPresses: s.KeyboardMaxPresses}
-	pages, incomplete, err := r.Source.Pages(ctx, s.StartURL, kb, progress)
+	got, err := r.Source.Pages(ctx, s.StartURL, kb, progress)
+	var blocked *crawler.BlockedError
+	if errors.As(err, &blocked) {
+		r.Store.Update(job.ScanID, func(s *scan.Scan) { // C-6a, C-6e, C-BOT: no rule results, never a guess
+			s.Status, s.ErrorDe, s.FinishedAt = scan.Blocked, blocked.MessageDe(), now()
+		})
+		return
+	}
+	pages, incomplete := got.Pages, got.Incomplete
 	if err != nil || len(pages) == 0 {
 		r.fail(job.ScanID, now(), "Die Startseite konnte nicht geladen werden.")
 		return
 	}
 
-	in := rules.Input{Pages: pages}
+	site := shopsys.Detect(pages) // C-6d, C-6f
+	in := rules.Input{Pages: pages, Site: &site}
+	notes := siteNotes(got, site)
 	var (
 		results  []scan.RuleResult
 		findings []scan.Finding
@@ -107,8 +127,11 @@ func (r *Runner) Run(ctx context.Context, job Job) {
 		if !slices.Contains(s.Areas, m.Area) {
 			continue
 		}
-		res, err := rule.Check(ctx, in)
-		if err != nil {
+		var res rules.Result
+		if m.Area == "legal" && pages[0].Empty {
+			// C-6c: the start page did not render; its links and texts are missing, so no legal verdict
+			res = rules.Result{State: rules.NotAssessable, DecidedBy: rules.DecidedStructural, NoteDe: noteEmptyStart}
+		} else if res, err = rule.Check(ctx, in); err != nil {
 			res = rules.Result{State: rules.NotAssessable}
 		}
 		affected := map[string]struct{}{}
@@ -153,6 +176,10 @@ func (r *Runner) Run(ctx context.Context, job Job) {
 	score, scoreOK := scoring.Score(outcomes)
 	r.Store.Update(job.ScanID, func(s *scan.Scan) {
 		s.RuleResults, s.Findings, s.Shots, s.KeyboardPages = results, findings, shots, probed
+		s.ShopSystem, s.IsShop, s.NotesDe = site.System, site.IsShop, notes
+		if got.Host != "" {
+			s.ScannedHost = got.Host
+		}
 		s.PagesDone = len(pages)
 		if s.PagesTotal < len(pages) {
 			s.PagesTotal = len(pages)
@@ -175,4 +202,43 @@ func (r *Runner) fail(id string, at time.Time, msgDe string) {
 		s.ErrorDe = msgDe
 		s.FinishedAt = at
 	})
+}
+
+const noteEmptyStart = "Die Startseite war nach dem Laden fast leer (z. B. eine App, die ohne Interaktion nichts anzeigt). Rechtliche Angaben bitte manuell prüfen."
+
+// siteNotes are the German hints about the crawl shown at the top of the report (C-6b, C-6c, C-6a, C-6d, C-6e).
+func siteNotes(got Crawled, site rules.Site) []string {
+	var notes []string
+	if got.Host != "" {
+		notes = append(notes, "Die Startseite leitet auf "+got.Host+" weiter; geprüft wurde diese Adresse.")
+	}
+	var overlay, empty int
+	for _, p := range got.Pages {
+		if p.Overlay {
+			overlay++
+		}
+		if p.Empty {
+			empty++
+		}
+	}
+	if overlay > 0 {
+		notes = append(notes, fmt.Sprintf("Ein Cookie-Banner überdeckte die Seite (%d %s). Elemente dahinter wurden nur geprüft, soweit sie im Seitencode erreichbar waren.", overlay, pagesDe(overlay)))
+	}
+	if empty > 0 {
+		notes = append(notes, fmt.Sprintf("%d %s waren nach dem Laden fast leer; dort fehlen möglicherweise Befunde.", empty, pagesDe(empty)))
+	}
+	if got.Challenged > 0 {
+		notes = append(notes, fmt.Sprintf("%d %s zeigten eine Bot-Schutz-Seite und wurden nicht geprüft.", got.Challenged, pagesDe(got.Challenged)))
+	}
+	if !site.IsShop {
+		notes = append(notes, "Auf den geprüften Seiten wurde kein Shop erkannt (kein Warenkorb, keine Produktdaten). Shop-Pflichten wurden daher nicht geprüft.")
+	}
+	return notes
+}
+
+func pagesDe(n int) string {
+	if n == 1 {
+		return "Seite"
+	}
+	return "Seiten"
 }

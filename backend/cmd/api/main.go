@@ -37,6 +37,7 @@ import (
 )
 
 func main() {
+	fetch.SetBotInfoURL(os.Getenv("BOT_INFO_URL")) // C-BOT: contact URL in the User-Agent
 	addr := os.Getenv("API_ADDR")
 	if addr == "" {
 		addr = ":8080"

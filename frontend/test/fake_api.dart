@@ -69,6 +69,8 @@ ScanStatus statusOf(
   bool keyboardAllPages = false,
   int keyboardMaxPresses = 200,
   int keyboardPagesProbed = 0,
+  String? shopSystem,
+  List<String> notesDe = const [],
 }) =>
     ScanStatus(
       id: id,
@@ -79,6 +81,8 @@ ScanStatus statusOf(
       errorDe: errorDe,
       disclaimerDe: 'DISCLAIMER-VOM-SERVER',
       expiresAt: expiresAt,
+      shopSystem: shopSystem,
+      notesDe: notesDe,
       keyboardAllPages: keyboardAllPages,
       keyboardMaxPresses: keyboardMaxPresses,
       keyboardPagesProbed: keyboardPagesProbed,
