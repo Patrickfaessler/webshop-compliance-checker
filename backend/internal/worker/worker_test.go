@@ -22,6 +22,7 @@ type fakeSource struct {
 	delay      time.Duration            // waits this long (or until ctx ends)
 	challenged int
 	host       string
+	skipped    []string
 }
 
 func (f fakeSource) Pages(ctx context.Context, _ string, kb crawler.KeyboardOptions, progress func(done, total int)) (Crawled, error) {
@@ -38,7 +39,7 @@ func (f fakeSource) Pages(ctx context.Context, _ string, kb crawler.KeyboardOpti
 	if progress != nil && f.total > 0 {
 		progress(len(f.pages), f.total)
 	}
-	return Crawled{Pages: f.pages, Incomplete: f.incomplete, Challenged: f.challenged, Host: f.host}, f.err
+	return Crawled{Pages: f.pages, Incomplete: f.incomplete, Challenged: f.challenged, Host: f.host, Skipped: f.skipped}, f.err
 }
 
 func page(html string) rules.Page { return rules.Page{URL: "https://shop.example/", HTML: html} }

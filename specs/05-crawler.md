@@ -38,7 +38,11 @@ The capture for the visual report uses the same rule, so screenshots show what t
 1. Start page.
 2. Links found by role: legal notice, privacy, terms, withdrawal (footer first, then any page).
 3. Up to 5 category pages and 10 product pages (found by shop-system selectors, then by structured data `Product`).
-4. Cart page.
+4. Cart page (link words also `basket`, `panier`, `winkelwagen`, `carrello`, `koszyk`; W6).
+   Many shops disallow cart and checkout in `robots.txt` (8 of 15 reviewed shops in fieldtest-1); the crawler obeys
+   it and the report says so: `Warenkorb und Kasse wurden nicht geprüft: Die robots.txt des Shops verbietet Bots den
+   Zugriff. Formulare dort (z. B. Adresse, Zahlung) bitte selbst prüfen.` (W6). Whether a user-requested check may
+   load these pages anyway is an open question.
 5. Checkout: **only in our own test shop**. For other shops, checkout is read only if reachable without input (C-3).
 
 ## Legal links (C-2 addition, 2026-11-21)

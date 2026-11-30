@@ -87,7 +87,15 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 		}
 		return failed(p.URL, "incomplete-sections", fixText, missing, rules.DecidedDictionary), nil
 	}
-	return rules.Result{State: rules.Passed, DecidedBy: rules.DecidedDictionary, NoteDe: notePassed}, nil
+	note := notePassed
+	if len(missing) > 0 { // W6: name the section that is missing, even though 5 of 6 pass
+		var names []string
+		for _, s := range missing {
+			names = append(names, s.NameDe)
+		}
+		note += " Nicht gefunden: " + strings.Join(names, ", ") + "."
+	}
+	return rules.Result{State: rules.Passed, DecidedBy: rules.DecidedDictionary, NoteDe: note}, nil
 }
 
 func failed(url, sub, text string, missing []lexicon.Section, by rules.DecidedBy) rules.Result {

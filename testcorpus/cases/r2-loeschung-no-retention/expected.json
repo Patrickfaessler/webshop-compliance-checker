@@ -1,1 +1,1 @@
-{"spec": ["R2-3"], "kind": "defect", "source": "fieldtest-1 W6", "expect": {"R2": "failed"}, "pending": "W6 R2 retention marker"}
+{"spec": ["R2-3"], "kind": "clean", "source": "fieldtest-1 W6 (Löschung in the rights list is no storage period; 5 of 6 still pass, the note names the gap)", "expect": {"R2": "passed"}, "noteContains": {"R2": "Nicht gefunden: Speicherdauer"}}

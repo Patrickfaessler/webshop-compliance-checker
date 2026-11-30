@@ -17,8 +17,9 @@ Deterministic version (2026-11-21); the AI fallback is not built yet (→ `not_a
 3. Content text ≤ 500 characters → `failed` (`incomplete-sections`) with all six sections missing.
 4. Six section markers, each with de/en words: (1) `Verantwortlicher` (verantwortlich, verantwortliche stelle,
    controller), (2) `Zwecke und Rechtsgrundlage` (zweck, rechtsgrundlage, art. 6, purpose, legal basis), (3) `Empfänger`
-   (empfänger, weitergabe, auftragsverarbeiter, recipients, third parties), (4) `Speicherdauer` (speicherdauer, löschung,
-   dauer der speicherung, retention, how long), (5) `Rechte der betroffenen Personen` (auskunft, berichtigung,
+   (empfänger, weitergabe, auftragsverarbeiter, recipients, third parties), (4) `Speicherdauer` (speicherdauer,
+   dauer der speicherung, speicherfrist, aufbewahrungsfrist, "gelöscht, sobald", "werden gelöscht", "nach ablauf" …,
+   retention, how long; not "löschung" alone, which is usually the right to erasure, fieldtest-1 W6), (5) `Rechte der betroffenen Personen` (auskunft, berichtigung,
    widerspruch, datenübertragbarkeit, your rights, erasure), (6) `Beschwerderecht bei der Aufsichtsbehörde`
    (beschwerde, aufsichtsbehörde, datenschutzbehörde, supervisory authority, lodge a complaint).
    A marker counts with one heading hit (`h1`–`h6`, `dt`, a `p` whose only child is `strong`/`b`; a leading number,
@@ -27,7 +28,7 @@ Deterministic version (2026-11-21); the AI fallback is not built yet (→ `not_a
 ## Result mapping
 | Situation | State |
 | --- | --- |
-| page reachable and ≥ 5 of 6 section markers | passed, note `Nur geprüft, ob die Abschnitte vorhanden sind, nicht ob der Inhalt stimmt.` |
+| page reachable and ≥ 5 of 6 section markers | passed, note `Nur geprüft, ob die Abschnitte vorhanden sind, nicht ob der Inhalt stimmt.`; with 5 of 6 the note adds `Nicht gefunden: <Abschnitt>.` (W6) |
 | no link | failed (`no-privacy-page`) |
 | link found, page not crawled | not_assessable, note `Die Datenschutzerklärung ist verlinkt, konnte aber nicht geladen werden.` |
 | content ≤ 500 characters, or fewer than 5 markers | failed (`incomplete-sections`), the fix lists the missing sections |
@@ -51,6 +52,9 @@ Wer personenbezogene Daten verarbeitet, muss darüber informieren: wer verantwor
 - R2-5: page with ≤ 500 characters fails with all six missing.
 - R2-6: numbered/uppercase headings (`1. VERANTWORTLICHER`, `§ 3 Ihre Rechte`) count.
 - R2-7: an English policy inside a German header/menu/footer passes.
-- R2-8: a policy embedded in an iframe → not_assessable (note as R1).
+- R2-8: a policy embedded in an iframe → not_assessable (note as R1). Tracking iframes do not count: not rendered
+  (C-8 mark, `display:none`, `hidden`) or ≤ 1 px wide/high by attribute or inline style (W6; same for R1-11, R5).
+- R2-9: "Recht auf … Löschung" without a storage period → Speicherdauer missing; with the other 5 sections `passed` and
+  note `Nicht gefunden: Speicherdauer.` (corpus `r2-loeschung-no-retention`).
 - R2-9: an off-site policy link plus a "Datenschutz-Einstellungen" `#` link or a blog teaser "Datenschutz im Alltag" → not_assessable, not failed; a `<div class="footer">` link beats a teaser in the main text.
 - R2-F: every finding carries a fix (origin template, non-empty German text).
