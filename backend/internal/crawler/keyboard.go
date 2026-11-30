@@ -30,6 +30,10 @@ const (
 // innerTrapPresses is the trap threshold for elements whose inner Tab stops the probe cannot see (A5 Logic 3).
 const innerTrapPresses = 15
 
+// maxEarlyLeaves is how often focus may fall back to <body> before the end of the page (a removed focused element,
+// a script that moves focus) before the probe stops and calls the loop not completed (A5 Logic 2).
+const maxEarlyLeaves = 2
+
 // probeReserve is the time left at the end of the probe budget for the last calls; the loop stops before it (A5-9).
 const probeReserve = time.Second
 
@@ -51,7 +55,10 @@ func (s *Session) analyze(ctx context.Context, pageURL, htmlSrc string, timeout 
 
 // keyboardStep is what the page reports after one Tab press.
 type keyboardStep struct {
-	Left         bool `json:"left"`  // focus is on body / outside the document
+	Left bool `json:"left"` // focus is on body / outside the document
+	// Remaining: on Left, candidates after the last focused element in document order that were not reached yet
+	// and are still focusable; 0 means the walk really reached the end
+	Remaining    int  `json:"remaining"`
 	ID           int  `json:"id"`    // stable number of the focused element
 	First        bool `json:"first"` // this is the first element focused in this probe
 	Seen         bool `json:"seen"`  // focused before
@@ -107,7 +114,7 @@ func probeKeyboardIn(ctx context.Context, maxPresses int) (*rules.KeyboardReport
 		}
 		return n
 	}
-	lastID, repeats := -1, 0
+	lastID, repeats, earlyLeaves := -1, 0, 0
 	for rep.Presses < maxPresses {
 		if hasDeadline && time.Until(deadline) < probeReserve {
 			return rep, nil
@@ -127,8 +134,16 @@ func probeKeyboardIn(ctx context.Context, maxPresses int) (*rules.KeyboardReport
 			return nil, fmt.Errorf("crawler: reading focus: %w", err)
 		}
 		if st.Left {
-			rep.Completed = true
-			break
+			if st.Remaining == 0 {
+				rep.Completed = true
+				break
+			}
+			// focus fell back to <body> in the middle of the page: keep pressing, Tab continues from there
+			if earlyLeaves++; earlyLeaves > maxEarlyLeaves {
+				break // not completed: no unreachable findings
+			}
+			lastID, repeats = -1, 0
+			continue
 		}
 		if st.Frame { // focus moves inside an iframe or shadow root: no own focus information
 			continue
@@ -254,11 +269,14 @@ const keyboardPrepareScript = `(() => {
   };
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   // a modal dialog open on load (e.g. cookie consent) may hold the focus: judge only inside it (Logic 6)
+  // also inside open shadow roots: consent tools render their dialog there
+  const deepAll = (root, sel, out = []) => { root.querySelectorAll(sel).forEach(e => out.push(e));
+    root.querySelectorAll("*").forEach(e => { if (e.shadowRoot) deepAll(e.shadowRoot, sel, out); }); return out; };
   let modal = null;
-  try { modal = document.querySelector("dialog:modal"); } catch (e) {}
-  if (!modal) modal = Array.from(document.querySelectorAll('[aria-modal="true"]')).find(el => !hidden(el)) || null;
-  const cands = Array.from(document.querySelectorAll(SEL)).filter(el =>
-    el.getAttribute("tabindex") !== "-1" && !el.matches(":disabled") && !hidden(el) && (!modal || modal.contains(el)));
+  try { modal = deepAll(document, "dialog").find(d => d.matches(":modal")) || null; } catch (e) {}
+  if (!modal) modal = deepAll(document, '[aria-modal="true"]').find(el => !hidden(el)) || null;
+  const focusable = el => el.getAttribute("tabindex") !== "-1" && !el.matches(":disabled") && !hidden(el);
+  const cands = (modal ? deepAll(modal, SEL) : Array.from(document.querySelectorAll(SEL))).filter(focusable);
   const base = new Map(cands.map(el => [el, [style(el), style(el.parentElement)]]));
   const nf = [], ptr = [];
   document.querySelectorAll("div,span").forEach(el => {
@@ -269,6 +287,7 @@ const keyboardPrepareScript = `(() => {
     if (el.hasAttribute("onclick")) nf.push(node(el)); else ptr.push(el);
   });
   const ids = new Map(); let firstId = -1, current = null;
+  const reachedNow = el => { if (ids.has(el)) return true; for (const r of ids.keys()) if (el.contains(r)) return true; return false; };
   const deep = () => { let a = document.activeElement;
     while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a; };
   const start = document.createElement("div"); start.tabIndex = -1; start.id = "__a5start";
@@ -281,7 +300,12 @@ const keyboardPrepareScript = `(() => {
     step() {
       if (start.isConnected) start.remove();
       const el = deep();
-      if (!el || el === document.body || el === document.documentElement || el === start) return {left: true};
+      if (!el || el === document.body || el === document.documentElement || el === start) {
+        // the end of the page, or focus lost in the middle? count candidates after the last focused element
+        const after = cands.filter(c => c.isConnected && focusable(c) && !reachedNow(c) &&
+          (!current || !current.isConnected || (current.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)));
+        return {left: true, remaining: after.length};
+      }
       const seen = ids.has(el);
       if (!seen) ids.set(el, ids.size);
       const id = ids.get(el);
@@ -295,12 +319,14 @@ const keyboardPrepareScript = `(() => {
     },
     styleChanged() { const b = base.get(current); return !b || style(current) !== b[0] || style(current.parentElement) !== b[1]; },
     unreached() {
+      // judged on the state at the end: a carousel may have taken a slide out of the tab order on purpose
+      // (tabindex=-1, aria-hidden), and a wrapper (li role=menuitem) counts as reached when a focused element is inside
       // a radio group is one Tab stop: one focused radio reaches the whole group (same name and form)
       const group = el => el.localName === "input" && el.type === "radio" && el.name ? (el.form ? "f" : "d") + "|" + el.name : "";
       const formOf = el => el.form || document;
       const reached = el => { const g = group(el); if (!g) return false;
         for (const r of ids.keys()) if (group(r) === g && formOf(r) === formOf(el)) return true; return false; };
-      return cands.filter(el => !ids.has(el) && el.isConnected && !reached(el)).map(node);
+      return cands.filter(el => !reachedNow(el) && el.isConnected && focusable(el) && !reached(el)).map(node);
     },
   };
   return {candidates: cands.length, pointers: ptr.length, notFocusable: nf};

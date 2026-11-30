@@ -41,3 +41,14 @@ Availability of domains and trademarks is **not** checked.
 | **Barrierefrei.shop** | descriptive; narrow (accessibility only) |
 
 Suggestion: **Lupe** or **CartCheck**. Pick one, then replace "working title" in the specs and `README.md`.
+
+## Viewport of the rules (2026-11-30, from fieldtest-1 W2)
+
+The crawl tab sets no viewport, so headless Chromium renders every page at its default **800×600**: axe-core, the
+DOM rules and the keyboard probe judge the tablet/mobile layout of most shops, while the report screenshots
+(`crawler/capture.go`) use **1280×900**. Seen in the field test: a hamburger `div` reported as not focusable is
+visible at 800 px but hidden at 1280 px, so the finding is right but does not match the screenshot.
+Options: (a) set the crawl viewport to 1280×900 (desktop, matches screenshots; changes all rule results, needs a
+corpus and test-shop re-run), (b) keep 800×600 and say so in the report, (c) judge both (doubles crawl time).
+Recommendation: (a). Decision: open.
+
