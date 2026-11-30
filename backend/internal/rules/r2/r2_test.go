@@ -108,14 +108,20 @@ func TestR2NumberedHeadings(t *testing.T) {
 	}
 }
 
-// Spec: R2 result mapping — four of six fail and list exactly the missing two; five of six pass.
+// Spec: R2 result mapping, R2-10 — four of six fail and list exactly the missing two; five of six are not assessable
+// and name the missing section; six of six pass.
 func TestR2Threshold(t *testing.T) {
 	res := check(t, shop("de", privacy(4)))
 	if res.State != rules.Failed || res.Findings[0].Fix.Code != "- Rechte der betroffenen Personen\n- Beschwerderecht bei der Aufsichtsbehörde" {
 		t.Errorf("4/6: got %+v", res)
 	}
-	if res := check(t, shop("de", privacy(5))); res.State != rules.Passed {
+	res = check(t, shop("de", privacy(5)))
+	want := "Ein Pflichtabschnitt wurde nicht gefunden: Beschwerderecht bei der Aufsichtsbehörde. Bitte selbst prüfen – er kann anders benannt sein."
+	if res.State != rules.NotAssessable || res.NoteDe != want || len(res.Findings) != 0 {
 		t.Errorf("5/6: got %+v", res)
+	}
+	if res := check(t, shop("de", privacy(6))); res.State != rules.Passed || res.NoteDe != notePassed {
+		t.Errorf("6/6: got %+v", res)
 	}
 }
 
@@ -156,18 +162,18 @@ func TestR2Embedded(t *testing.T) {
 	}
 }
 
-// Spec: R2 Logic 4 (fieldtest-1 W6) — "Löschung" in the list of rights is no storage period; a period phrase in the
-// text is. A pass with one section missing names it in the note.
+// Spec: R2 Logic 4, R2-11 (fieldtest-1 W6) — "Löschung" in the list of rights is no storage period; a period phrase in the
+// text is. One section missing → not assessable, the note names it (R2-10).
 func TestR2RetentionMarker(t *testing.T) {
 	noRetention := `<h1>Datenschutzerklärung</h1>` + filler + sectionsDe[0] + sectionsDe[1] + sectionsDe[2] + sectionsDe[4] + sectionsDe[5] +
 		`<p>Ihre Daten werden bei uns sicher gespeichert. Auf Wunsch erfolgt die Löschung.</p>`
 	res := check(t, shop("de", noRetention))
-	if res.State != rules.Passed || !strings.HasSuffix(res.NoteDe, " Nicht gefunden: Speicherdauer.") {
+	if res.State != rules.NotAssessable || !strings.Contains(res.NoteDe, "nicht gefunden: Speicherdauer.") {
 		t.Errorf("rights-only Löschung: %s %q", res.State, res.NoteDe)
 	}
 	inText := strings.Replace(noRetention, `<p>Ihre Daten werden bei uns sicher gespeichert. Auf Wunsch erfolgt die Löschung.</p>`,
 		`<p>Bestelldaten werden gelöscht, sobald die Aufbewahrungsfrist von sieben Jahren abgelaufen ist.</p>`, 1)
-	if res := check(t, shop("de", inText)); res.State != rules.Passed || strings.Contains(res.NoteDe, "Nicht gefunden") {
+	if res := check(t, shop("de", inText)); res.State != rules.Passed || strings.Contains(res.NoteDe, "nicht gefunden") {
 		t.Errorf("period phrase in text: %s %q", res.State, res.NoteDe)
 	}
 }

@@ -35,7 +35,7 @@ Deterministic version (2026-11-21); the AI fallback is not built yet (→ `not_a
 | content ≤ 500 characters, or 4 or fewer markers | failed (`incomplete-sections`), the fix lists the missing sections |
 | language not de/en | not_assessable, note `Seite bitte manuell prüfen (Sprache oder Aufbau nicht erkannt).` |
 
-Why 5 of 6 is `not_assessable` (W7 D8, decided 2026-11-30): a policy missing a topic of Art. 13 GDPR must not show
+Why 5 of 6 is `not_assessable` (W7 D8, decided and implemented 2026-11-30): a policy missing a topic of Art. 13 GDPR must not show
 green, and a marker our word lists missed must not produce a false "fehlt" either. Before, 5 of 6 passed.
 
 ## Finding
@@ -58,9 +58,10 @@ Wer personenbezogene Daten verarbeitet, muss darüber informieren: wer verantwor
 - R2-7: an English policy inside a German header/menu/footer passes.
 - R2-8: a policy embedded in an iframe → not_assessable (note as R1). Tracking iframes do not count: not rendered
   (C-8 mark, `display:none`, `hidden`) or ≤ 1 px wide/high by attribute or inline style (W6; same for R1-11, R5).
-- R2-9: "Recht auf … Löschung" without a storage period → Speicherdauer missing; with the other 5 sections `passed` and
-  note `Nicht gefunden: Speicherdauer.` (corpus `r2-loeschung-no-retention`).
+- R2-11 (W6; numbered R2-9 by mistake before): "Recht auf … Löschung" without a storage period → Speicherdauer
+  missing; with the other 5 sections `not_assessable` per R2-10 (corpus `r2-loeschung-no-retention`).
 - R2-9: an off-site policy link plus a "Datenschutz-Einstellungen" `#` link or a blog teaser "Datenschutz im Alltag" → not_assessable, not failed; a `<div class="footer">` link beats a teaser in the main text.
 - R2-F: every finding carries a fix (origin template, non-empty German text).
-- R2-10 (W7 D8): 5 of 6 markers → `not_assessable` with the note naming the missing section; corpus
-  `r2-loeschung-no-retention` becomes `not_assessable`.
+- R2-10 (W7 D8, implemented 2026-11-30): 5 of 6 markers → `not_assessable` without a finding, the note names the
+  missing section; 6 of 6 pass with the plain note (`TestR2Threshold`, `TestR2RetentionMarker`, corpus
+  `r2-loeschung-no-retention`).

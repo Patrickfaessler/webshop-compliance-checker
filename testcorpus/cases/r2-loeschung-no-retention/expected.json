@@ -1,1 +1,1 @@
-{"spec": ["R2-3"], "kind": "clean", "source": "fieldtest-1 W6 (Löschung in the rights list is no storage period; 5 of 6 still pass, the note names the gap)", "expect": {"R2": "passed"}, "noteContains": {"R2": "Nicht gefunden: Speicherdauer"}}
+{"spec": ["R2-3", "R2-10", "R2-11"], "kind": "clean", "source": "fieldtest-1 W6 (Löschung in the rights list is no storage period); W7 D8: 5 of 6 is not assessable and the note names the gap", "expect": {"R2": "not_assessable"}, "noteContains": {"R2": "Ein Pflichtabschnitt wurde nicht gefunden: Speicherdauer"}}
