@@ -19,13 +19,16 @@ Rendered DOM with computed styles.
    `pseudoContent` (an ancestor's `::before`/`::after` draws a background; axe then gives up on every text above it)
    → pseudo-element note; otherwise a generic "bitte selbst prüfen" note. Without any axe result the crawl note explains
    it and A1 adds none.
-6. Pseudo-element backgrounds (A1-6, W7 D4, decided 2026-11-30, not yet implemented). For each `color-contrast` node
+6. Pseudo-element backgrounds (A1-6, W7 D4, implemented 2026-11-30, `crawler.pseudoRecheckJS`). For each `color-contrast` node
    that axe reports `incomplete` with `messageKey` `pseudoContent`, the crawler computes the boxes of the
    `::before`/`::after` pseudo-elements of the node's ancestors from their computed styles (`position`, insets,
    `width`/`height`; only `transform: none`). When no such box with a non-transparent background intersects the node's
    text box, axe re-runs `color-contrast` for exactly those nodes with the check option `ignorePseudo: true`; its
    result replaces the incomplete one. Otherwise the node stays incomplete. Never `ignorePseudo` for the whole page
-   (buttons that draw their background with `::before` would become false alarms).
+   (buttons that draw their background with `::before` would become false alarms). The node's own pseudo-elements
+   count like its ancestors'. Pseudo-elements without a visible background (transparent colour, no image) or with
+   `content: none` are ignored. A box that cannot be computed (in-flow pseudo-element, `%`/`auto` sizes without both
+   insets, a transform) counts as overlapping, so the node stays incomplete.
 
 ## Result mapping
 | Situation | State |
@@ -52,5 +55,6 @@ Text und Hintergrund sind zu ähnlich in der Farbe. Menschen mit Sehschwäche k�
 - A1-2: large text threshold 3:1 applies.
 - A1-3: suggested colour always reaches the required ratio (property test).
 - A1-F: every finding carries a fix (origin `template`, non-empty German text); page values in the code are HTML-escaped.
-- A1-6 (W7 D4): corpus `a1-pseudo-wrapper` becomes `failed` (grey text 2.18:1 below a decorative `::before` bar on the
-  page wrapper); a new clean case with a `::before` button background stays `passed`.
+- A1-6 (W7 D4): corpus `a1-pseudo-wrapper` is `failed` (grey breadcrumb 2.18:1 below a decorative `::before` bar on
+  the page wrapper); `a1-pseudo-button` (white text on a button's own `::before` background) stays `not_assessable`
+  with the pseudo-element note, never `failed` (crawler test `TestPseudoOverlap`).
