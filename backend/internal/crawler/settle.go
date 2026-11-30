@@ -96,7 +96,8 @@ type settleState struct {
 func waitSettled(ctx context.Context, net *inflight) error {
 	start := time.Now()
 	// install the observer right away, so DOM changes during the first settleMin count too
-	if _, err := chromedp.Run(ctx, chromedp.Evaluate[settleState](settleScript)); err != nil {
+	// C-1b: a document replaced by script meanwhile only means "not settled yet"; the script installs again on it
+	if _, err := chromedp.Run(ctx, chromedp.Evaluate[settleState](settleScript)); err != nil && !replaced(err) {
 		return err
 	}
 	for {
@@ -111,6 +112,9 @@ func waitSettled(ctx context.Context, net *inflight) error {
 			continue
 		}
 		st, err := chromedp.Run(ctx, chromedp.Evaluate[settleState](settleScript))
+		if replaced(err) {
+			continue
+		}
 		if err != nil {
 			return err
 		}

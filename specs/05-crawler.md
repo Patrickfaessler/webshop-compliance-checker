@@ -33,6 +33,12 @@ keyboard probe) only when it has settled:
 
 The capture for the visual report uses the same rule, so screenshots show what the rules saw. Code: `crawler/settle.go`.
 
+**C-1b Page replaced by script (2026-11-30).** A page may replace itself by script after load (language redirect,
+reload after consent: `location.replace`, `location.href = …`). When the document is replaced while the crawler
+waits for it to settle or reads it (DOM, links, axe), the crawler waits for the new document to settle and reads it
+from the start, at most **2** times per page; the page's URL is then the new document's URL (it went through the
+same SSRF check as every request). A third replacement fails the page as before. Found in the review of #12.
+
 ## Viewport (C-9, W7 D1, decided and implemented 2026-11-30)
 
 Every tab that crawls, runs axe-core or the keyboard probe uses a **1280×900** viewport (device scale 1), the same as the
