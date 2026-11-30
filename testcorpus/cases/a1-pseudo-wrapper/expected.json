@@ -1,0 +1,1 @@
+{ "spec": ["A1-6"], "kind": "defect", "source": "fieldtest-1 W4 + W7 D4 (a decorative ::before bar on the page wrapper no longer hides the 2.18:1 breadcrumb)", "expect": { "A1": "failed" } }

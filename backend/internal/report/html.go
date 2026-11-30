@@ -29,18 +29,29 @@ type htmlView struct {
 	PagesScanned                                              int
 	KeyboardDe                                                string   // A5 mode line (RP-6)
 	KeyboardPages                                             []string // probed pages
+	ShopSystem                                                string   // C-6f
+	NotesDe                                                   []string // C-6 hints about the crawl
 	ScoreText                                                 string
 	Counts                                                    []countView
 	Disclaimer                                                string
 	Rules                                                     []ruleView
+	Infos                                                     []infoView // S-5
 	Sections                                                  []sectionView
 	FindingCount                                              int
+	ElementCount                                              int // RP-14: findings with groups counted once
 	CropsOmitted                                              bool
 }
 
 type countView struct {
 	LabelDe string
 	N       int
+}
+
+// infoView is an information check in the block "Hinweise (keine Pflicht)" (S-5).
+type infoView struct {
+	ID, NameDe, NoteDe string
+	Rows               []InfoRow
+	Codes              []InfoCode
 }
 
 type ruleView struct {
@@ -77,6 +88,14 @@ type cardView struct {
 	CropMark                                 markView
 	CropAlt                                  string
 	Fix                                      *Fix
+	// FX-1c: the same area with the fix applied
+	HasAfterCrop bool
+	AfterSrc     template.URL
+	AfterMark    markView
+	// RP-14: the same element on several pages; GroupPages lists all of them (this page first)
+	GroupPages []string
+	GroupFirst []string // shown directly
+	GroupRest  []string // collapsed
 }
 
 // HTML renders the visual report (F14). The result contains no script and no external resources (RP-5).
@@ -85,7 +104,9 @@ func (r Report) HTML() ([]byte, error) {
 		Host: r.Scan.Host, StartURL: r.Scan.StartURL,
 		CreatedDe: dateTimeDe(r.Scan.CreatedAt), GeneratedDe: dateTimeDe(r.GeneratedAt),
 		PagesScanned: r.Scan.PagesScanned, Disclaimer: r.DisclaimerDe, FindingCount: len(r.Findings),
-		KeyboardDe: r.KeyboardLineDe(), KeyboardPages: r.Scan.KeyboardPages,
+		ElementCount: ElementCount(r.Findings),
+		KeyboardDe:   r.KeyboardLineDe(), KeyboardPages: r.Scan.KeyboardPages,
+		ShopSystem: r.Scan.ShopSystem, NotesDe: r.Scan.NotesDe,
 	}
 	v.StatusDe = "abgeschlossen"
 	if r.Scan.Status == "incomplete" {
@@ -104,8 +125,14 @@ func (r Report) HTML() ([]byte, error) {
 	counts := map[string]int{}
 	names := map[string]string{}
 	for _, rr := range r.RuleResults {
-		counts[rr.State]++
 		names[rr.RuleID] = rr.NameDe
+		if rr.State == "info" { // S-5: own block, not in the table or the counts
+			if rr.Info != nil {
+				v.Infos = append(v.Infos, infoView{ID: rr.RuleID, NameDe: rr.NameDe, NoteDe: rr.NoteDe, Rows: rr.Info.Rows, Codes: rr.Info.Codes})
+			}
+			continue
+		}
+		counts[rr.State]++
 		pages := ""
 		if rr.State == "failed" {
 			pages = fmt.Sprint(rr.PagesAffected)
@@ -140,8 +167,22 @@ func (r Report) sections(names map[string]string) ([]sectionView, bool) {
 			order = append(order, p.URL)
 		}
 	}
+	groupPages := map[string][]string{} // RP-14: leader id → pages of all members, leader's page first
+	for _, f := range r.Findings {
+		if f.Group == "" {
+			continue
+		}
+		if f.ID == f.Group {
+			groupPages[f.Group] = append([]string{f.URL}, groupPages[f.Group]...)
+		} else {
+			groupPages[f.Group] = append(groupPages[f.Group], f.URL)
+		}
+	}
 	byURL := map[string][]Finding{}
 	for _, f := range r.Findings {
+		if f.Group != "" && f.ID != f.Group {
+			continue // shown on the leader's card (RP-14)
+		}
 		if len(byURL[f.URL]) == 0 {
 			if _, ok := shots[f.URL]; !ok {
 				order = append(order, f.URL)
@@ -172,6 +213,12 @@ func (r Report) sections(names map[string]string) ([]sectionView, bool) {
 				img = decoded
 			}
 		}
+		var afterImg image.Image // FX-1c
+		if hasShot && len(p.AfterImage) > 0 {
+			if decoded, err := jpeg.Decode(bytes.NewReader(p.AfterImage)); err == nil {
+				afterImg = decoded
+			}
+		}
 		marks := 0
 		for _, f := range fs {
 			n++
@@ -179,6 +226,13 @@ func (r Report) sections(names map[string]string) ([]sectionView, bool) {
 				N: n, RuleID: f.RuleID, NameDe: names[f.RuleID], SeverityDe: severityDe(f.Severity), SevClass: sevClass(f.Severity),
 				Summary: f.SummaryDe, URL: f.URL, Selector: f.Selector, Snippet: truncate(f.Snippet, 400), Fix: f.Fix,
 				PosNote: positionNoteDe(f.Position, sec.HasShot),
+			}
+			if ps := groupPages[f.Group]; len(ps) > 1 {
+				c.GroupPages = ps
+				c.GroupFirst, c.GroupRest = ps, nil
+				if len(ps) > 5 {
+					c.GroupFirst, c.GroupRest = ps[:5], ps[5:]
+				}
 			}
 			if sec.HasShot && f.Position == "element" && f.Box != nil {
 				c.HasMark = true
@@ -194,6 +248,13 @@ func (r Report) sections(names map[string]string) ([]sectionView, bool) {
 							c.CropMark.N, c.CropMark.SevClass = n, c.SevClass
 							c.CropAlt = fmt.Sprintf("Ausschnitt um Fundstelle %d", n)
 							crops++
+							if afterImg != nil && f.AfterBox != nil && crops < maxCrops {
+								if src, am, ok := crop(afterImg, *f.AfterBox, float64(p.Width)); ok {
+									c.HasAfterCrop, c.AfterSrc, c.AfterMark = true, src, am
+									c.AfterMark.N, c.AfterMark.SevClass = n, c.SevClass
+									crops++
+								}
+							}
 						}
 					} else {
 						omitted = true
@@ -293,8 +354,41 @@ func FindingCrops(sc scan.Scan) map[string][]byte {
 				out[f.ID] = b
 			}
 		}
+		// FX-1c: crops of the "after" screenshot, keyed AfterKey(id)
+		var after image.Image
+		for _, f := range sc.Findings {
+			if f.URL != sh.URL || f.AfterBox == nil || len(sh.AfterImage) == 0 {
+				continue
+			}
+			if after == nil {
+				decoded, err := jpeg.Decode(bytes.NewReader(sh.AfterImage))
+				if err != nil {
+					break
+				}
+				after = decoded
+			}
+			if b, ok := CropJPEG(after, Box{X: f.AfterBox.X, Y: f.AfterBox.Y, Width: f.AfterBox.Width, Height: f.AfterBox.Height}, float64(sh.Width)); ok {
+				out[AfterKey(f.ID)] = b
+			}
+		}
 	}
 	return out
+}
+
+// AfterKey is the FindingCrops key of a finding's "after" crop (FX-1c).
+func AfterKey(findingID string) string { return findingID + "#after" }
+
+// HasAfterCrop says whether FindingCrops has an "after" crop for f (FX-1c).
+func HasAfterCrop(sc scan.Scan, f scan.Finding) bool {
+	if f.AfterBox == nil {
+		return false
+	}
+	for _, sh := range sc.Shots {
+		if sh.URL == f.URL && len(sh.AfterImage) > 0 && sh.Width > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // HasCrop says whether FindingCrop can produce an image for f, without decoding.
@@ -349,4 +443,15 @@ func cropTo(img image.Image, b Box, pageW float64, cropOut *[]byte) (template.UR
 	cw, ch := float64(r.Dx())/scale, float64(r.Dy())/scale
 	inner := Box{X: b.X - cx0, Y: b.Y - cy0, Width: b.Width, Height: b.Height}
 	return dataURI(buf.Bytes()), markIn(inner, cw, ch), true
+}
+
+// ElementCount counts findings with every RP-14 group counted once.
+func ElementCount(fs []Finding) int {
+	n := 0
+	for _, f := range fs {
+		if f.Group == "" || f.ID == f.Group {
+			n++
+		}
+	}
+	return n
 }

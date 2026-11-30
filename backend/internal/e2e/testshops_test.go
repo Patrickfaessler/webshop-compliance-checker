@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"compliancechecker/internal/crawler"
+	"compliancechecker/internal/fetch"
 	"compliancechecker/internal/rules"
 	"compliancechecker/internal/rules/a1"
 	"compliancechecker/internal/rules/a2"
@@ -23,10 +25,13 @@ import (
 	"compliancechecker/internal/rules/a4"
 	"compliancechecker/internal/rules/a5"
 	"compliancechecker/internal/rules/a6"
+	"compliancechecker/internal/rules/a7"
+	"compliancechecker/internal/rules/i1"
 	"compliancechecker/internal/rules/r1"
 	"compliancechecker/internal/rules/r2"
 	"compliancechecker/internal/rules/r5"
 	"compliancechecker/internal/scoring"
+	"compliancechecker/internal/shopsys"
 )
 
 const siteDir = "../../../testshops/site"
@@ -41,6 +46,16 @@ type expectation struct {
 	// KnownGaps names checks ("pages" or a rule ID) where today's scanner is known to differ from the
 	// correct result in Expected; such a mismatch is logged, not failed (T-3a).
 	KnownGaps map[string]string `json:"knownGaps"`
+}
+
+// ruleGap reports whether a known gap names a rule (not only "pages"), so the score may differ (T-3a).
+func (e expectation) ruleGap() bool {
+	for k := range e.KnownGaps {
+		if k != "pages" {
+			return true
+		}
+	}
+	return false
 }
 
 // mismatch fails the test, or only logs it when the shop lists the check as a known gap. Spec: T-3a.
@@ -79,7 +94,7 @@ func TestShops(t *testing.T) {
 	srv := httptest.NewServer(http.FileServer(http.Dir(siteDir)))
 	defer srv.Close()
 
-	ruleList := []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), r1.New(), r2.New(), r5.New()}
+	ruleList := []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), a7.New(), r1.New(), r2.New(), r5.New(), i1.New()}
 	dirs, _ := filepath.Glob(filepath.Join(siteDir, "*", "expected.json"))
 	if len(dirs) == 0 {
 		t.Fatal("no shops found")
@@ -99,7 +114,7 @@ func TestShops(t *testing.T) {
 			c := &crawler.Crawler{Validate: allowLoopback}
 			opt := crawler.DefaultOptions()
 			opt.MinInterval = 50 * time.Millisecond
-			res, err := c.Crawl(ctx, srv.URL+"/"+exp.StartPath, opt, nil, nil)
+			res, err := c.Crawl(ctx, srv.URL+"/"+exp.StartPath, opt, httpGetter{}, nil)
 			if err != nil {
 				t.Fatalf("crawl: %v", err)
 			}
@@ -126,7 +141,9 @@ func TestShops(t *testing.T) {
 			var outcomes []scoring.Outcome
 			for _, r := range ruleList {
 				m := r.Meta()
-				result, err := r.Check(ctx, rules.Input{Pages: res.Pages})
+				site := shopsys.Detect(res.Pages) // as the worker does (C-6d, I1)
+				site.Files = res.Files
+				result, err := r.Check(ctx, rules.Input{Pages: res.Pages, Site: &site})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -138,8 +155,8 @@ func TestShops(t *testing.T) {
 				outcomes = append(outcomes, scoring.Outcome{Severity: m.Severity, State: result.State})
 			}
 			if score, _ := scoring.Score(outcomes); score != exp.ExpectedScore {
-				if len(exp.KnownGaps) > 0 {
-					t.Logf("score = %d, want %d (shop has known gaps)", score, exp.ExpectedScore)
+				if exp.ruleGap() { // T-3a: only a known rule gap may move the score; a page-count gap never does
+					t.Logf("score = %d, want %d (shop has known rule gaps)", score, exp.ExpectedScore)
 				} else {
 					t.Errorf("score = %d, want %d", score, exp.ExpectedScore)
 				}
@@ -206,4 +223,22 @@ func equalStrings(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// httpGetter fetches robots.txt and the other site files from the local test server (crawler.Getter, no SSRF
+// filter: the test only talks to its own httptest server).
+type httpGetter struct{}
+
+func (httpGetter) Get(ctx context.Context, raw string) (fetch.Page, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
+	if err != nil {
+		return fetch.Page{}, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fetch.Page{}, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	return fetch.Page{FinalURL: raw, Status: resp.StatusCode, Body: body}, err
 }

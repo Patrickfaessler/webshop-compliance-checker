@@ -1,0 +1,1 @@
+{"spec": ["A5-12"], "kind": "clean", "source": "fieldtest-1 review, W7 D6 (focus change only a slightly darker border: hint, no finding)", "expect": {"A5": "passed"}, "noteContains": {"A5": "Der Fokus ist bei 2 Elementen nur schwach zu sehen"}}

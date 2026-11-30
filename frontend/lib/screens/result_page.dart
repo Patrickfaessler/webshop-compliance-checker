@@ -140,6 +140,18 @@ class _ResultPageState extends State<ResultPage> {
       return const [Center(child: CircularProgressIndicator())];
     }
 
+    if (s.status == 'blocked') {
+      // C-6a, C-6e, C-BOT: the site does not allow a check; no results, never a guess
+      return [
+        Text('Diese Seite konnte nicht geprüft werden.',
+            style: theme.textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(s.errorDe ?? 'Die Seite lässt keine automatische Prüfung zu.'),
+        const SizedBox(height: 24),
+        Text(s.disclaimerDe ?? disclaimerDe, style: theme.textTheme.bodySmall),
+      ];
+    }
+
     if (s.status == 'failed') {
       return [
         Text('Die Prüfung ist fehlgeschlagen.',
@@ -179,6 +191,17 @@ class _ResultPageState extends State<ResultPage> {
       if (s.status == 'incomplete')
         const Text(
             'Die Prüfung wurde wegen des Zeitlimits nicht vollständig durchgeführt.'),
+      if (s.shopSystem != null && s.shopSystem!.isNotEmpty)
+        Text('Shopsystem: ${s.shopSystem} (automatisch erkannt)'),
+      if (s.notesDe.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text('Hinweise zur Prüfung', style: theme.textTheme.titleMedium),
+        for (final n in s.notesDe)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('• $n'),
+          ),
+      ],
       const SizedBox(height: 8),
       _DownloadCard(
         status: s,
@@ -198,19 +221,119 @@ class _ResultPageState extends State<ResultPage> {
         if (f.ruleResults.isEmpty)
           const Text(
               'Für die gewählten Bereiche wurden noch keine Regeln ausgeführt.'),
-        for (final r in f.ruleResults) _RuleTile(result: r),
+        for (final r in f.ruleResults.where((r) => r.state != 'info'))
+          _RuleTile(result: r),
+        // S-5: information checks in their own block, not scored
+        for (final r in f.ruleResults.where((r) => r.state == 'info'))
+          _InfoBlock(result: r),
         const SizedBox(height: 24),
-        Text('Gefundene Probleme (${f.findings.length})',
-            style: theme.textTheme.titleLarge),
+        Text(_problemsTitle(f.findings), style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
         if (f.findings.isEmpty)
           const Text('Es wurden keine Probleme gefunden.'),
-        for (final x in f.findings)
-          _FindingTile(finding: x, scanId: widget.scanId),
+        // RP-14: the same element on several pages is one tile
+        for (final x
+            in f.findings.where((x) => x.group == null || x.group == x.id))
+          _FindingTile(
+              finding: x,
+              scanId: widget.scanId,
+              pages: x.group == null
+                  ? 1
+                  : f.findings.where((y) => y.group == x.group).length),
       ],
       const SizedBox(height: 32),
       Text(s.disclaimerDe ?? disclaimerDe, style: theme.textTheme.bodySmall),
     ];
+  }
+}
+
+/// An information check (S-5, I1): summary, table and copyable examples. Never part of the score.
+class _InfoBlock extends StatelessWidget {
+  const _InfoBlock({required this.result});
+
+  final RuleResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final info = result.info;
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Hinweise (keine Pflicht)', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text('${result.ruleId} ${ruleNameDe(result.ruleId)}',
+              style: theme.textTheme.titleMedium),
+          if (result.noteDe != null) ...[
+            const SizedBox(height: 4),
+            Text(result.noteDe!,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+          ],
+          if (info != null) ...[
+            for (final row in info.rows)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${row.labelDe}: ${row.valueDe}'),
+                    if (row.quoteDe != null && row.quoteDe!.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12, top: 2),
+                        child: SelectableText(row.quoteDe!,
+                            style: const TextStyle(fontFamily: 'monospace')),
+                      ),
+                  ],
+                ),
+              ),
+            for (final c in info.codes) _InfoCodeCard(code: c),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoCodeCard extends StatelessWidget {
+  const _InfoCodeCard({required this.code});
+
+  final InfoCode code;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(code.titleDe, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 6),
+            SelectableText(code.code,
+                style: const TextStyle(fontFamily: 'monospace')),
+            if (code.noteDe != null) ...[
+              const SizedBox(height: 6),
+              Text(code.noteDe!),
+            ],
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: code.code));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Beispiel kopiert.')));
+                }
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('Beispiel kopieren'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -355,11 +478,21 @@ class _RuleTile extends StatelessWidget {
   }
 }
 
+/// "Gefundene Probleme (n)", or "(Elemente, Fundstellen)" when RP-14 groups exist.
+String _problemsTitle(List<Finding> fs) {
+  final elements = fs.where((x) => x.group == null || x.group == x.id).length;
+  return elements == fs.length
+      ? 'Gefundene Probleme (${fs.length})'
+      : 'Gefundene Probleme ($elements Elemente, ${fs.length} Fundstellen)';
+}
+
 class _FindingTile extends StatelessWidget {
-  const _FindingTile({required this.finding, required this.scanId});
+  const _FindingTile(
+      {required this.finding, required this.scanId, this.pages = 1});
 
   final Finding finding;
   final String scanId;
+  final int pages; // RP-14
 
   @override
   Widget build(BuildContext context) {
@@ -376,6 +509,9 @@ class _FindingTile extends StatelessWidget {
             Text(finding.summaryDe),
             if (finding.url.isNotEmpty)
               Text(finding.url, style: theme.textTheme.bodySmall),
+            if (pages > 1)
+              Text('Gleiches Element auf $pages Seiten',
+                  style: theme.textTheme.bodySmall),
           ],
         ),
       ),

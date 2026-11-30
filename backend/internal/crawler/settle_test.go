@@ -40,6 +40,12 @@ func settlePages() *httptest.Server {
 <script>setTimeout(() => { document.getElementById('m').innerHTML = '<h1>Kaffee</h1><a href="/produkt/a/">Produkt A</a>'; }, 1100);</script>
 </body></html>`))
 	})
+	// W5: content after a timer, only a plain "Wird geladen …" paragraph says the page is not ready
+	mux.HandleFunc("/placeholder", func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`<!DOCTYPE html><html lang="de"><body><main id="m"><p>Wird geladen …</p></main>
+<script>setTimeout(() => { document.getElementById('m').innerHTML = '<h1>Fleecejacke</h1>'; }, 1100);</script>
+</body></html>`))
+	})
 	// content after a slow API request, no loading indicator
 	mux.HandleFunc("/api/slow", func(w http.ResponseWriter, _ *http.Request) {
 		time.Sleep(1100 * time.Millisecond)
@@ -68,6 +74,7 @@ func TestRenderWaitsForContent(t *testing.T) {
 	for _, tt := range []struct{ path, want string }{
 		{"/timer", `href="/produkt/a/"`},
 		{"/fetch", "kontakt@shop.example"},
+		{"/placeholder", "<h1>Fleecejacke</h1>"},
 	} {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		r, err := s.Render(ctx, srv.URL+tt.path, 15*time.Second)

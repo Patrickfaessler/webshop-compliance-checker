@@ -62,6 +62,10 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 	if len(in.Pages) == 0 {
 		return rules.Result{State: rules.NotAssessable, DecidedBy: rules.DecidedStructural}, nil
 	}
+	if in.Site != nil && !in.Site.IsShop {
+		// C-6d: terms and withdrawal duties belong to consumer contracts; without a shop there is no contract online
+		return rules.Result{State: rules.NotApplicable, DecidedBy: rules.DecidedStructural, NoteDe: noteNoShop}, nil
+	}
 	startURL := in.Pages[0].URL
 	terms := legal.FindLinked(in, lexicon.Terms)
 	wds := legal.FindAllLinked(in, lexicon.Withdrawal)
@@ -185,3 +189,5 @@ func positions(text string, ws []string) []int {
 }
 
 func isLetter(b byte) bool { return b >= 'a' && b <= 'z' || b >= 0x80 }
+
+const noteNoShop = "Kein Shop erkannt (kein Warenkorb, keine Produktdaten): AGB und Widerrufsbelehrung wurden nicht geprüft."

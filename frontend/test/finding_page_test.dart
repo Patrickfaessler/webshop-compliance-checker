@@ -1,4 +1,5 @@
 import 'package:compliance_checker/api/api_client.dart';
+import 'package:compliance_checker/fix_template.dart';
 import 'package:compliance_checker/main.dart';
 import 'package:compliance_checker/screens/start_page.dart';
 import 'package:flutter/material.dart';
@@ -133,4 +134,100 @@ void main() {
     expect(find.text('x' * 300), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
+
+  // Spec: FX-2b, FX-2c, FX-2e — changing the colour refills text, code and "Nachher" in the app, the live check
+  // says "reicht nicht" for a failing colour, and no request is sent while editing.
+  testWidgets('adjust A1 colour', (tester) async {
+    final api = _api(f: _a1());
+    await _open(tester, api, '/r/s1/f/f1');
+    final callsBefore = api.findingsCalls;
+    expect(find.text('Shopify: meist unter Onlineshop → Themes.'),
+        findsOneWidget); // FX-3
+    expect(find.textContaining('reicht (mind. 4,5:1)'), findsOneWidget);
+    expect(
+        find.text('<p class="hint" style="color: #767676;">'), findsOneWidget);
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Textfarbe'), '#999999');
+    await tester.pump();
+    expect(find.textContaining('reicht nicht (mind. 4,5:1)'), findsOneWidget);
+    expect(find.text('color: #999999;'), findsOneWidget);
+    expect(
+        find.text('<p class="hint" style="color: #999999;">'), findsOneWidget);
+    expect(
+        find.text(
+            'Ändere die Textfarbe von #aaaaaa auf #999999 (Kontrast 2,8:1).'),
+        findsOneWidget);
+    expect(find.text('Angepassten Vorschlag kopieren'), findsOneWidget);
+    // values are escaped like fixes.Fill
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Textfarbe'), '"><b>');
+    await tester.pump();
+    expect(find.text('color: &#34;&gt;&lt;b&gt;;'), findsOneWidget);
+    await tester.tap(find.text('Zurück zum Vorschlag'));
+    await tester.pump();
+    expect(find.text('color: #767676;'), findsOneWidget);
+    expect(api.findingsCalls, callsBefore,
+        reason: 'FX-2e: no API call while editing');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  // Spec: FX-1c — before/after images only when the API has an after crop.
+  testWidgets('before/after crops', (tester) async {
+    const f = Finding(
+        id: 'f1',
+        ruleId: 'A1',
+        severity: 'warning',
+        url: 'u',
+        summaryDe: 's',
+        hasCrop: true,
+        hasAfterCrop: true,
+        fix: _a1Fix);
+    await _open(tester, _api(f: f), '/r/s1/f/f1', size: const Size(360, 1600));
+    final urls = tester
+        .widgetList<Image>(find.byType(Image))
+        .map((i) => (i.image as NetworkImage).url)
+        .toList();
+    expect(urls, [
+      'http://api.test/api/scans/s1/findings/f1/crop.jpg',
+      'http://api.test/api/scans/s1/findings/f1/after.jpg'
+    ]);
+    expect(find.text('Vorher'),
+        findsOneWidget); // snippet empty → no code "Vorher"
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
+
+const _a1Fix = FindingFix(
+  origin: 'template',
+  textDe: 'Ändere die Textfarbe von #aaaaaa auf #767676 (Kontrast 4,5:1).',
+  code: 'color: #767676;',
+  after: '<p class="hint" style="color: #767676;">',
+  whereDe: 'Shopify: meist unter Onlineshop → Themes.',
+  template: FixTemplate(
+    textDe:
+        'Ändere die Textfarbe von #aaaaaa auf {{suggestedFg}} (Kontrast {{ratio}}:1).',
+    code: 'color: {{suggestedFg}};',
+    after: '<p class="hint" style="color: {{suggestedFg}};">',
+    params: [
+      FixParam(
+          name: 'suggestedFg',
+          kind: 'color',
+          labelDe: 'Textfarbe',
+          value: '#767676',
+          check: 'contrast',
+          context: {'bg': '#ffffff', 'min': '4.5'}),
+    ],
+  ),
+);
+
+Finding _a1() => const Finding(
+      id: 'f1',
+      ruleId: 'A1',
+      severity: 'warning',
+      url: 'https://shop.at/',
+      summaryDe: 'Zu wenig Kontrast',
+      selector: '.hint',
+      snippet: '<p class="hint">',
+      fix: _a1Fix,
+    );

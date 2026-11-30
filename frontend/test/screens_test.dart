@@ -222,6 +222,40 @@ void main() {
       expect(find.text("Daten als JSON"), findsOneWidget);
     });
 
+    // Spec: RP-14 — the same element on several pages is one tile with the page count.
+    testWidgets('repeated elements are grouped', (tester) async {
+      tester.view.physicalSize = const Size(900, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Finding f(String id, String url, String? group) => Finding(
+          id: id,
+          ruleId: 'A3',
+          severity: 'critical',
+          url: url,
+          summaryDe: 'Suchfeld ohne Beschriftung',
+          group: group);
+      final api = FakeApi(
+        statuses: [statusOf('new123', 'done', score: 50)],
+        findings: ScanFindings(ruleResults: const [], findings: [
+          f('g1', 'https://shop.at/', 'g1'),
+          f('g2', 'https://shop.at/a', 'g1'),
+          f('g3', 'https://shop.at/b', 'g1'),
+          const Finding(
+              id: 'x',
+              ruleId: 'A6',
+              severity: 'notice',
+              url: 'https://shop.at/',
+              summaryDe: 'Sprache fehlt.'),
+        ]),
+      );
+      await openResult(tester, api);
+      await tester.pumpAndSettle();
+      expect(find.text('Gefundene Probleme (2 Elemente, 4 Fundstellen)'),
+          findsOneWidget);
+      expect(find.text('Suchfeld ohne Beschriftung'), findsOneWidget);
+      expect(find.text('Gleiches Element auf 3 Seiten'), findsOneWidget);
+    });
+
     // Spec: RP-6, A5-7 — the result page names the A5 mode and shows rule notes.
     testWidgets('A5 mode line and rule note', (tester) async {
       tester.view.physicalSize = const Size(900, 3000);
@@ -289,6 +323,82 @@ void main() {
       expect(find.text('Die Prüfung ist fehlgeschlagen.'), findsOneWidget);
       expect(find.text('Die Startseite konnte nicht geladen werden.'),
           findsOneWidget);
+    });
+
+    // Spec: S-5, I1 — an information check is shown in its own block with its rows and a copyable example.
+    testWidgets('info rule is shown as Hinweis block, not as a rule result',
+        (tester) async {
+      tester.view.physicalSize = const Size(900, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await openResult(
+          tester,
+          FakeApi(
+            statuses: [statusOf('new123', 'done', score: 100)],
+            findings: const ScanFindings(ruleResults: [
+              RuleResult(
+                  ruleId: 'I1',
+                  state: 'info',
+                  decidedBy: 'structural',
+                  pagesAffected: 0,
+                  noteDe: 'Kein Vorbehalt: KI-Bots dürfen auslesen.',
+                  info: InfoReport(rows: [
+                    InfoRow(
+                        labelDe: 'KI-Training',
+                        valueDe: 'gesperrt: GPTBot',
+                        quoteDe: 'User-agent: GPTBot → Disallow: /'),
+                  ], codes: [
+                    InfoCode(
+                        titleDe: 'robots.txt: nur Trainings-Bots sperren',
+                        code: 'User-agent: GPTBot\nDisallow: /'),
+                  ])),
+            ], findings: []),
+          ));
+      await tester.pumpAndSettle();
+      expect(find.text('Hinweise (keine Pflicht)'), findsOneWidget);
+      expect(find.text('Kein Vorbehalt: KI-Bots dürfen auslesen.'),
+          findsOneWidget);
+      expect(find.text('KI-Training: gesperrt: GPTBot'), findsOneWidget);
+      expect(find.text('User-agent: GPTBot → Disallow: /'), findsOneWidget);
+      expect(find.text('Beispiel kopieren'), findsOneWidget);
+      expect(find.text('Hinweis (keine Pflicht)'), findsNothing,
+          reason: 'I1 must not appear in the rule list');
+    });
+
+    // Spec: C-6a, C-BOT — a blocked scan says why and shows no score.
+    testWidgets('blocked scan shows the reason and stops polling',
+        (tester) async {
+      final api = FakeApi(statuses: [
+        statusOf('new123', 'blocked',
+            errorDe:
+                'Die Seite lässt automatische Prüfungen nicht zu (Bot-Schutz: Cloudflare). Wir umgehen solche Sperren nicht.')
+      ]);
+      await openResult(tester, api);
+      await tester.pumpAndSettle();
+      expect(find.text('Diese Seite konnte nicht geprüft werden.'),
+          findsOneWidget);
+      expect(find.textContaining('Bot-Schutz: Cloudflare'), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+      final calls = api.getCalls;
+      await tester.pump(const Duration(seconds: 6));
+      expect(api.getCalls, calls, reason: 'blocked is a final state');
+    });
+
+    // Spec: C-6, C-6f — shop system and crawl hints are shown with the results.
+    testWidgets('result shows shop system and crawl notes', (tester) async {
+      await openResult(
+          tester,
+          FakeApi(statuses: [
+            statusOf('new123', 'done',
+                score: 80,
+                shopSystem: 'WooCommerce',
+                notesDe: ['Ein Cookie-Banner überdeckte die Seite (1 Seite).'])
+          ]));
+      await tester.pumpAndSettle();
+      expect(find.text('Shopsystem: WooCommerce (automatisch erkannt)'),
+          findsOneWidget);
+      expect(find.text('Hinweise zur Prüfung'), findsOneWidget);
+      expect(find.textContaining('Cookie-Banner überdeckte'), findsOneWidget);
     });
 
     // Spec: F11 — unknown or expired id.

@@ -5,6 +5,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../fix_template.dart';
+
 class ScanStatus {
   const ScanStatus({
     required this.id,
@@ -18,10 +20,13 @@ class ScanStatus {
     this.keyboardAllPages = false,
     this.keyboardMaxPresses = 200,
     this.keyboardPagesProbed = 0,
+    this.shopSystem,
+    this.notesDe = const [],
   });
 
   final String id;
-  final String status; // queued | running | done | incomplete | failed
+  final String
+      status; // queued | running | done | incomplete | failed | blocked
   final int pagesDone;
   final int pagesTotal;
   final int? score;
@@ -34,8 +39,15 @@ class ScanStatus {
   final int keyboardMaxPresses;
   final int keyboardPagesProbed;
 
+  /// C-6: detected shop system ("" / null = unknown) and German hints about the crawl.
+  final String? shopSystem;
+  final List<String> notesDe;
+
   bool get isFinished =>
-      status == 'done' || status == 'incomplete' || status == 'failed';
+      status == 'done' ||
+      status == 'incomplete' ||
+      status == 'failed' ||
+      status == 'blocked';
   bool get hasResults => status == 'done' || status == 'incomplete';
 
   factory ScanStatus.fromJson(Map<String, dynamic> j) => ScanStatus(
@@ -52,6 +64,8 @@ class ScanStatus {
         keyboardAllPages: (j['keyboardAllPages'] as bool?) ?? false,
         keyboardMaxPresses: (j['keyboardMaxPresses'] as num?)?.toInt() ?? 200,
         keyboardPagesProbed: (j['keyboardPagesProbed'] as num?)?.toInt() ?? 0,
+        shopSystem: j['shopSystem'] as String?,
+        notesDe: ((j['notesDe'] as List?) ?? const []).cast<String>(),
       );
 }
 
@@ -61,15 +75,20 @@ class RuleResult {
       required this.state,
       required this.decidedBy,
       required this.pagesAffected,
-      this.noteDe});
+      this.noteDe,
+      this.info});
 
   final String ruleId;
-  final String state; // passed | failed | not_applicable | not_assessable
+  final String
+      state; // passed | failed | not_applicable | not_assessable | info
   final String decidedBy;
   final int pagesAffected;
 
   /// German note on the result, e.g. A5 limit reached (A5-7).
   final String? noteDe;
+
+  /// Table and examples of an information check (S-5, I1); null for other rules.
+  final InfoReport? info;
 
   factory RuleResult.fromJson(Map<String, dynamic> j) => RuleResult(
         ruleId: j['ruleId'] as String,
@@ -77,24 +96,86 @@ class RuleResult {
         decidedBy: (j['decidedBy'] as String?) ?? '',
         pagesAffected: (j['pagesAffected'] as num?)?.toInt() ?? 0,
         noteDe: j['noteDe'] as String?,
+        info: j['info'] == null
+            ? null
+            : InfoReport.fromJson(j['info'] as Map<String, dynamic>),
       );
+}
+
+/// What an information check reports (S-5): rows and copyable examples.
+class InfoReport {
+  const InfoReport({this.rows = const [], this.codes = const []});
+
+  final List<InfoRow> rows;
+  final List<InfoCode> codes;
+
+  factory InfoReport.fromJson(Map<String, dynamic> j) => InfoReport(
+        rows: [
+          for (final r in (j['rows'] as List?) ?? const [])
+            InfoRow(
+                labelDe: r['labelDe'] as String,
+                valueDe: r['valueDe'] as String,
+                quoteDe: r['quoteDe'] as String?),
+        ],
+        codes: [
+          for (final c in (j['codes'] as List?) ?? const [])
+            InfoCode(
+                titleDe: c['titleDe'] as String,
+                code: c['code'] as String,
+                noteDe: c['noteDe'] as String?),
+        ],
+      );
+}
+
+class InfoRow {
+  const InfoRow({required this.labelDe, required this.valueDe, this.quoteDe});
+  final String labelDe;
+  final String valueDe;
+  final String? quoteDe;
+}
+
+class InfoCode {
+  const InfoCode({required this.titleDe, required this.code, this.noteDe});
+  final String titleDe;
+  final String code;
+  final String? noteDe;
 }
 
 /// A suggested fix (F8, D-3); [origin] is `template` or `ai`.
 class FindingFix {
   const FindingFix(
-      {required this.origin, required this.textDe, this.code, this.noteDe});
+      {required this.origin,
+      required this.textDe,
+      this.code,
+      this.noteDe,
+      this.after,
+      this.template,
+      this.whereDe});
 
   final String origin;
   final String textDe;
   final String? code;
   final String? noteDe;
 
+  /// The snippet with the fix applied (FX-1b).
+  final String? after;
+
+  /// Adjustable form of the fix (FX-2a); null = fixed text.
+  final FixTemplate? template;
+
+  /// Where to change it in the shop system (FX-3).
+  final String? whereDe;
+
   factory FindingFix.fromJson(Map<String, dynamic> j) => FindingFix(
         origin: (j['origin'] as String?) ?? 'template',
         textDe: (j['textDe'] as String?) ?? '',
         code: j['code'] as String?,
         noteDe: j['noteDe'] as String?,
+        after: j['after'] as String?,
+        template: j['template'] is Map<String, dynamic>
+            ? FixTemplate.fromJson(j['template'] as Map<String, dynamic>)
+            : null,
+        whereDe: j['whereDe'] as String?,
       );
 }
 
@@ -110,6 +191,8 @@ class Finding {
       this.sub,
       this.explanationDe = '',
       this.hasCrop = false,
+      this.hasAfterCrop = false,
+      this.group,
       this.fix});
 
   final String id;
@@ -124,6 +207,10 @@ class Finding {
   final String? sub;
   final String explanationDe;
   final bool hasCrop;
+  final bool hasAfterCrop; // FX-1c
+
+  /// Id of the group leader when the same element was found on several pages (RP-14); null = alone.
+  final String? group;
   final FindingFix? fix;
 
   factory Finding.fromJson(Map<String, dynamic> j) => Finding(
@@ -137,6 +224,8 @@ class Finding {
         sub: j['sub'] as String?,
         explanationDe: (j['explanationDe'] as String?) ?? '',
         hasCrop: (j['hasCrop'] as bool?) ?? false,
+        hasAfterCrop: (j['hasAfterCrop'] as bool?) ?? false,
+        group: j['group'] as String?,
         fix: j['fix'] is Map<String, dynamic>
             ? FindingFix.fromJson(j['fix'] as Map<String, dynamic>)
             : null,
@@ -184,6 +273,9 @@ abstract class ApiClient {
 
   /// Screenshot crop around a finding's element (F8).
   Uri cropUri(String scanId, String findingId);
+
+  /// The same area with the default fix applied (FX-1c).
+  Uri afterUri(String scanId, String findingId);
 }
 
 const _apiBase =
@@ -204,6 +296,10 @@ class HttpApiClient implements ApiClient {
   @override
   Uri cropUri(String scanId, String findingId) =>
       Uri.parse('$_base/api/scans/$scanId/findings/$findingId/crop.jpg');
+
+  @override
+  Uri afterUri(String scanId, String findingId) =>
+      Uri.parse('$_base/api/scans/$scanId/findings/$findingId/after.jpg');
 
   @override
   Future<ScanStatus> createScan(String url, List<String> areas,

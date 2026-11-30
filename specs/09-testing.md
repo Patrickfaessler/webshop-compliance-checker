@@ -36,6 +36,40 @@ GitHub Pages so anyone can scan them through the real app (no SSRF exception), a
 - Automated: `backend/internal/e2e` serves `testshops/site` locally, crawls each shop in the browser and compares the
   rule states with `expected.json` (skipped without a browser).
 
+## Field test on real shops (T-4, 2026-11-28)
+
+Systematic scans of arbitrary real shops show how the rules behave outside our own test data (C-6).
+
+- **T-4a Shop list** of ≥ 30 public shops, spread over shop systems (WooCommerce, Shopify, Shopware, Magento, JTL, other),
+  languages (de, en, at least 2 more EU languages) and size. The list (URL, system, language, date added) lives **outside
+  the public repo** (`fieldtest/` is git-ignored); results name no shop in the repo, issues or slides.
+- **T-4b Runner** `backend/cmd/fieldtest`: scans the list one shop at a time through the normal pipeline (SSRF, robots.txt,
+  C-BOT User-Agent with contact URL), max 1 scan per shop per day, writes the JSON report per shop to `fieldtest/out/`.
+- **T-4c Manual review** per shop and rule: each reported finding marked true/false positive, each reviewed rule checked
+  for missed defects (sample). Reviewer and date recorded in the review file.
+- **T-4d Metrics** per rule on real shops: precision, share `not_assessable`, share decided without Claude (D-7), plus
+  per scan: runtime, pages visited, `blocked`/`incomplete` share, crashes. Shown next to the corpus metrics (T-2).
+- **T-4e Feedback loop:** every false alarm or crash becomes a minimal, anonymised `testcorpus/` case (invented names and
+  text) before the fix, so it stays fixed.
+- **T-4f Replay (2026-11-30):** a reviewed run is the baseline for later runs, so a fix is measured without a new
+  manual review. `go run ./cmd/fieldtest -reviewed <baseline folder>` re-scans exactly the reviewed shops;
+  `-compare <baseline folder> -with <new folder>` matches findings by rule, page URL (no fragment, no trailing slash)
+  and selector and prints per rule: false alarms gone / still there, real defects kept / lost, new (unreviewed)
+  findings, and the rule state's agreement with the reviewer's own blind verdict (`<slug>.manual.json`, format
+  `fieldtest-manual`, from `-manual`, default `fieldtest/out/manual`) before → after. Aggregates only, no shop names.
+  A selector that changed because the shop changed its markup counts as "gone"/"lost": check those by hand.
+- The earlier plan "10 shops in the Salzburg region compared with a manual review" is part of T-4.
+- **First run (2026-11-28, from vps1):** see C-7 for the crawler findings and RP-14 for repeated elements. Recorded per
+  result in future: phase timing (C-7a) and the scanner location, because shops answer by region (C-7d).
+- **Implementation (2026-11-28):** `go run ./cmd/fieldtest` (from `backend/`, needs a browser) reads
+  `fieldtest/shops.csv` (`url,system,lang,added`, header and `#` comments allowed), scans shops not yet scanned that day
+  one at a time with a pause (`-pause`, default 1 min; `-only`, `-n` to select) and writes
+  `fieldtest/out/<date>/<slug>.json` (result: status, runtime, pages, rule states with `decidedBy`, findings, crash, keyboard probe time per page for C-5),
+  `<slug>.report.json` (full report) and `<slug>.review.json` (T-4c: `verdict` `tp`/`fp` per finding, `missed`
+  `none`/description per rule, reviewer + date; never overwritten). No screenshots. A panic is recorded as a crash and
+  the run goes on. `-metrics` prints the T-4d tables as Markdown (aggregates only, no shop names). Code in
+  `internal/fieldtest`; the rule list is shared with the API via `internal/ruleset`.
+
 ## Metrics per rule (T-2)
 
 | Metric | Definition | MVP target |
@@ -54,8 +88,8 @@ GitHub Pages so anyone can scan them through the real app (no SSRF exception), a
 - Flutter widget tests for the report, detail view and disclaimer (N3).
 - SSRF tests: table of internal addresses, redirect chains, DNS-rebinding stub.
 - Fix check: apply the template fix to the planted case, re-run the rule, expect `passed`.
-- Self-scan in CI: the built Flutter app is scanned with A1–A6 (N7).
-- Field test: 10 real shops in the Salzburg region compared with a manual review; willingness-to-pay survey is separate from functional testing.
+- Self-scan in CI: the built Flutter app is scanned with A1–A7 (N7).
+- Field test: see T-4; willingness-to-pay survey is separate from functional testing.
 
 ## CI gates
 

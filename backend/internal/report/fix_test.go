@@ -66,3 +66,29 @@ func TestPDFFallbackFix(t *testing.T) {
 		t.Error("fix missing in PDF")
 	}
 }
+
+// Spec: FX-1b — the fix block shows the "Nachher" snippet, escaped; the JSON report carries it.
+func TestHTMLFixAfter(t *testing.T) {
+	sc := finished()
+	sc.Findings[0].Fix = &rules.Fix{TextDe: "t", Code: `alt="Tee"`, After: `<img src="a.png" alt="Tee">`}
+	r, _ := Build(sc, nil, t0)
+	doc, _ := r.HTML()
+	if !strings.Contains(string(doc), `Nachher:`) || !strings.Contains(string(doc), `&lt;img src=&#34;a.png&#34; alt=&#34;Tee&#34;&gt;`) {
+		t.Errorf("after snippet missing or unescaped")
+	}
+	js, _ := r.JSON()
+	if !bytes.Contains(js, []byte(`"after": "\u003cimg src=`)) {
+		t.Errorf("JSON lacks after: %s", js)
+	}
+}
+
+// Spec: FX-3 — the "where" sentence appears in the fix block.
+func TestHTMLFixWhere(t *testing.T) {
+	sc := finished()
+	sc.Findings[0].Fix = &rules.Fix{TextDe: "t", WhereDe: "Shopify: meist unter Einstellungen → Sprachen."}
+	r, _ := Build(sc, nil, t0)
+	doc, _ := r.HTML()
+	if !strings.Contains(string(doc), "Shopify: meist unter Einstellungen → Sprachen.") {
+		t.Error("whereDe missing in HTML")
+	}
+}

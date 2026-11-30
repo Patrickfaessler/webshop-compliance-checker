@@ -28,6 +28,8 @@ func stateDe(s string) string {
 		return "Nicht anwendbar"
 	case "not_assessable":
 		return "Nicht automatisch beurteilbar"
+	case "info":
+		return "Hinweis (keine Pflicht)"
 	}
 	return s
 }
@@ -117,6 +119,12 @@ func (r Report) PDF(opt PDFOptions) ([]byte, error) {
 		areas = append(areas, areaDe(a))
 	}
 	line("Prüfbereiche:", strings.Join(areas, ", "))
+	if r.Scan.ShopSystem != "" { // C-6f
+		line("Shopsystem:", r.Scan.ShopSystem+" (automatisch erkannt)")
+	}
+	for _, n := range r.Scan.NotesDe { // C-6
+		line("Hinweis:", n)
+	}
 	line("Bericht erstellt:", dateTimeDe(r.GeneratedAt))
 
 	// disclaimer box (N3)
@@ -159,6 +167,9 @@ func (r Report) PDF(opt PDFOptions) ([]byte, error) {
 		pdf.CellFormat(width, 7, tr("Für die gewählten Bereiche wurden keine Regeln ausgeführt."), "1", 1, "L", false, 0, "")
 	}
 	for _, rr := range r.RuleResults {
+		if rr.State == "info" {
+			continue // S-5: own block below
+		}
 		pages := ""
 		if rr.State == "failed" {
 			pages = fmt.Sprint(rr.PagesAffected)
@@ -173,8 +184,44 @@ func (r Report) PDF(opt PDFOptions) ([]byte, error) {
 		}
 	}
 
+	// S-5: information checks, outside the score
+	for _, rr := range r.RuleResults {
+		if rr.State != "info" || rr.Info == nil {
+			continue
+		}
+		heading("Hinweise (keine Pflicht): " + rr.NameDe)
+		pdf.SetFont("Helvetica", "", 10)
+		pdf.MultiCell(width, 5, tr(rr.NoteDe), "", "L", false)
+		for _, row := range rr.Info.Rows {
+			pdf.MultiCell(width, 5, tr(row.LabelDe+": "+row.ValueDe), "", "L", false)
+			if row.QuoteDe != "" {
+				pdf.MultiCell(width, 5, tr("    "+strings.ReplaceAll(row.QuoteDe, "\n", " · ")), "", "L", false)
+			}
+		}
+		for _, c := range rr.Info.Codes {
+			pdf.SetFont("Helvetica", "B", 10)
+			pdf.MultiCell(width, 6, tr(c.TitleDe), "", "L", false)
+			pdf.SetFont("Courier", "", 9)
+			pdf.MultiCell(width, 4.5, tr(c.Code), "", "L", false)
+			pdf.SetFont("Helvetica", "", 10)
+			if c.NoteDe != "" {
+				pdf.MultiCell(width, 5, tr(c.NoteDe), "", "L", false)
+			}
+		}
+	}
+
 	// findings
-	heading(fmt.Sprintf("Gefundene Probleme (%d)", len(r.Findings)))
+	if ec := ElementCount(r.Findings); ec != len(r.Findings) { // RP-14
+		heading(fmt.Sprintf("Gefundene Probleme (%d Elemente, %d Fundstellen)", ec, len(r.Findings)))
+	} else {
+		heading(fmt.Sprintf("Gefundene Probleme (%d)", len(r.Findings)))
+	}
+	groupPages := map[string]int{}
+	for _, f := range r.Findings {
+		if f.Group != "" {
+			groupPages[f.Group]++
+		}
+	}
 	if len(r.Findings) == 0 {
 		pdf.SetFont("Helvetica", "", 10)
 		pdf.MultiCell(width, 5, tr("Es wurden keine Probleme gefunden."), "", "L", false)
@@ -183,15 +230,23 @@ func (r Report) PDF(opt PDFOptions) ([]byte, error) {
 	for _, rr := range r.RuleResults {
 		names[rr.RuleID] = rr.NameDe
 	}
-	for i, f := range r.Findings {
+	n := 0
+	for _, f := range r.Findings {
+		if f.Group != "" && f.ID != f.Group {
+			continue // printed once with the leader (RP-14)
+		}
+		n++
 		pdf.SetFont("Helvetica", "B", 10)
-		pdf.MultiCell(width, 6, tr(fmt.Sprintf("%d. %s · %s %s", i+1, severityDe(f.Severity), f.RuleID, names[f.RuleID])), "", "L", false)
+		pdf.MultiCell(width, 6, tr(fmt.Sprintf("%d. %s · %s %s", n, severityDe(f.Severity), f.RuleID, names[f.RuleID])), "", "L", false)
 		pdf.SetFont("Helvetica", "", 10)
 		if f.SummaryDe != "" {
 			pdf.MultiCell(width, 5, tr(f.SummaryDe), "", "L", false)
 		}
 		if f.URL != "" {
 			pdf.MultiCell(width, 5, tr("Seite: "+f.URL), "", "L", false)
+		}
+		if k := groupPages[f.Group]; f.Group != "" && k > 1 {
+			pdf.MultiCell(width, 5, tr(fmt.Sprintf("Gleiches Element auf %d Seiten (Liste im HTML- und JSON-Bericht).", k)), "", "L", false)
 		}
 		if f.Selector != "" {
 			pdf.MultiCell(width, 5, tr("Stelle: "+f.Selector), "", "L", false)

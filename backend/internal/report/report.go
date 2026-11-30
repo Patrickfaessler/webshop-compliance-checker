@@ -42,6 +42,7 @@ type Page struct {
 	ViewportWidth int    `json:"viewportWidth"`
 	Truncated     bool   `json:"truncated"`
 	Image         []byte `json:"-"` // JPEG
+	AfterImage    []byte `json:"-"` // JPEG with the fix previews applied (FX-1c); nil = none
 }
 
 // Box is an element rectangle in CSS px of the page screenshot (RP-3).
@@ -66,6 +67,11 @@ type ScanInfo struct {
 	KeyboardAllPages   bool     `json:"keyboardAllPages"`
 	KeyboardMaxPresses int      `json:"keyboardMaxPresses"`
 	KeyboardPages      []string `json:"keyboardPages"`
+	// C-6: shop system, shop signals, host after a same-site redirect, German hints about the crawl
+	ShopSystem  string   `json:"shopSystem,omitempty"`
+	IsShop      bool     `json:"isShop"`
+	ScannedHost string   `json:"scannedHost,omitempty"`
+	NotesDe     []string `json:"notesDe"`
 }
 
 type RuleResult struct {
@@ -76,6 +82,40 @@ type RuleResult struct {
 	DecidedBy     string `json:"decidedBy"`
 	PagesAffected int    `json:"pagesAffected"`
 	NoteDe        string `json:"noteDe,omitempty"` // A5-7
+	Info          *Info  `json:"info,omitempty"`   // information checks (S-5, I1)
+}
+
+// Info is the table and the copyable examples of an information check (S-5).
+type Info struct {
+	Rows  []InfoRow  `json:"rows"`
+	Codes []InfoCode `json:"codes"`
+}
+
+type InfoRow struct {
+	LabelDe string `json:"labelDe"`
+	ValueDe string `json:"valueDe"`
+	QuoteDe string `json:"quoteDe,omitempty"`
+}
+
+type InfoCode struct {
+	TitleDe string `json:"titleDe"`
+	Code    string `json:"code"`
+	NoteDe  string `json:"noteDe,omitempty"`
+}
+
+// ToInfo converts a rule's information report for JSON (report and API); nil stays nil.
+func ToInfo(in *rules.InfoReport) *Info {
+	if in == nil {
+		return nil
+	}
+	out := &Info{Rows: []InfoRow{}, Codes: []InfoCode{}}
+	for _, r := range in.Rows {
+		out.Rows = append(out.Rows, InfoRow{LabelDe: r.LabelDe, ValueDe: r.ValueDe, QuoteDe: r.QuoteDe})
+	}
+	for _, c := range in.Codes {
+		out.Codes = append(out.Codes, InfoCode{TitleDe: c.TitleDe, Code: c.Code, NoteDe: c.NoteDe})
+	}
+	return out
 }
 
 type Finding struct {
@@ -88,18 +128,22 @@ type Finding struct {
 	Sub       string `json:"sub,omitempty"`
 	SummaryDe string `json:"summaryDe"`
 	Position  string `json:"position,omitempty"` // RP-3: element, page, hidden, outside, not_found
+	AfterBox  *Box   `json:"afterBox,omitempty"` // FX-1c: element on the "after" screenshot
 	Box       *Box   `json:"box,omitempty"`
 	// ExplanationDe and Fix come from the rule (F8, RP-13).
 	ExplanationDe string `json:"explanationDe,omitempty"`
 	Fix           *Fix   `json:"fix,omitempty"`
+	Group         string `json:"group,omitempty"` // RP-14: ID of the group leader, same element on several pages
 }
 
 // Fix is a suggested fix; Origin is "template" until AI suggestions exist (D-3).
 type Fix struct {
-	Origin string `json:"origin"`
-	TextDe string `json:"textDe"`
-	Code   string `json:"code,omitempty"`
-	NoteDe string `json:"noteDe,omitempty"`
+	Origin  string `json:"origin"`
+	TextDe  string `json:"textDe"`
+	Code    string `json:"code,omitempty"`
+	NoteDe  string `json:"noteDe,omitempty"`
+	After   string `json:"after,omitempty"`   // the snippet with the fix applied (FX-1b)
+	WhereDe string `json:"whereDe,omitempty"` // FX-3
 }
 
 // Build turns a finished scan into a report. metas supplies German names and severities per rule id.
@@ -114,6 +158,8 @@ func Build(sc scan.Scan, metas map[string]rules.Meta, now time.Time) (Report, er
 			Status: string(sc.Status), Score: sc.Score, PagesScanned: sc.PagesDone, CreatedAt: sc.CreatedAt.UTC(),
 			KeyboardAllPages: sc.KeyboardAllPages, KeyboardMaxPresses: sc.KeyboardMaxPresses,
 			KeyboardPages: append([]string{}, sc.KeyboardPages...),
+			ShopSystem:    sc.ShopSystem, IsShop: sc.IsShop, ScannedHost: sc.ScannedHost,
+			NotesDe: append([]string{}, sc.NotesDe...),
 		},
 		RuleResults: []RuleResult{},
 		Findings:    []Finding{},
@@ -130,27 +176,30 @@ func Build(sc scan.Scan, metas map[string]rules.Meta, now time.Time) (Report, er
 		}
 		r.RuleResults = append(r.RuleResults, RuleResult{
 			RuleID: rr.RuleID, NameDe: name, Severity: string(m.Severity), State: string(rr.State),
-			DecidedBy: string(rr.DecidedBy), PagesAffected: rr.PagesAffected, NoteDe: rr.NoteDe,
+			DecidedBy: string(rr.DecidedBy), PagesAffected: rr.PagesAffected, NoteDe: rr.NoteDe, Info: ToInfo(rr.Info),
 		})
 	}
 	for _, f := range sc.Findings {
 		rf := Finding{
 			ID: f.ID, RuleID: f.RuleID, Severity: string(f.Severity), URL: f.URL, Selector: f.Selector,
 			Snippet: f.Snippet, Sub: f.Sub, SummaryDe: f.SummaryDe, Position: f.Position,
-			ExplanationDe: f.ExplanationDe,
+			ExplanationDe: f.ExplanationDe, Group: f.Group,
 		}
 		if f.Fix != nil {
-			rf.Fix = &Fix{Origin: "template", TextDe: f.Fix.TextDe, Code: f.Fix.Code, NoteDe: f.Fix.NoteDe}
+			rf.Fix = &Fix{Origin: "template", TextDe: f.Fix.TextDe, Code: f.Fix.Code, NoteDe: f.Fix.NoteDe, After: f.Fix.After, WhereDe: f.Fix.WhereDe}
 		}
 		if f.Box != nil {
 			rf.Box = &Box{X: f.Box.X, Y: f.Box.Y, Width: f.Box.Width, Height: f.Box.Height}
+		}
+		if f.AfterBox != nil {
+			rf.AfterBox = &Box{X: f.AfterBox.X, Y: f.AfterBox.Y, Width: f.AfterBox.Width, Height: f.AfterBox.Height}
 		}
 		r.Findings = append(r.Findings, rf)
 	}
 	for _, sh := range sc.Shots {
 		r.Pages = append(r.Pages, Page{
 			URL: sh.URL, Width: sh.Width, Height: sh.Height, ViewportWidth: sh.ViewportWidth,
-			Truncated: sh.Truncated, Image: sh.Image,
+			Truncated: sh.Truncated, Image: sh.Image, AfterImage: sh.AfterImage,
 		})
 	}
 	return r, nil

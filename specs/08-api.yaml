@@ -64,6 +64,13 @@ paths:
       responses:
         '200': { description: OK, content: { image/jpeg: {} } }
         '404': { description: unknown or expired scan, unknown finding, or no screenshot for this finding }
+  /api/scans/{id}/findings/{findingId}/after.jpg:
+    get:
+      summary: The same crop with the default fix previewed on the page (FX-1c)
+      parameters: [ { $ref: '#/components/parameters/ScanId' }, { name: findingId, in: path, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: OK, content: { image/jpeg: {} } }
+        '404': { description: unknown or expired scan, unknown finding, or no preview for this finding }
   /api/scans/{id}/findings/{findingId}/suggestion:
     post:
       summary: AI fix suggestion when no template fits (D-3). Not implemented yet (AI comes later).
@@ -77,7 +84,7 @@ paths:
   /api/scans/{id}/report.pdf:
     get:
       summary: Download the finished report as PDF (F10, ADR-6)
-      description: Sent with `Content-Disposition: attachment`. Printed from the HTML report when a browser is available, else a text PDF (ADR-7). Only for scans with status done or incomplete.
+      description: 'Sent with `Content-Disposition: attachment`. Printed from the HTML report when a browser is available, else a text PDF (ADR-7). Only for scans with status done or incomplete.'
       parameters: [ { $ref: '#/components/parameters/ScanId' } ]
       responses:
         '200':
@@ -105,7 +112,7 @@ paths:
   /api/scans/{id}/report.json:
     get:
       summary: Download the finished report as JSON (F13, ADR-6)
-      description: Sent with `Content-Disposition: attachment`. Only for scans with status done or incomplete.
+      description: 'Sent with `Content-Disposition: attachment`. Only for scans with status done or incomplete.'
       parameters: [ { $ref: '#/components/parameters/ScanId' } ]
       responses:
         '200':
@@ -151,22 +158,32 @@ components:
       type: object
       properties:
         id: { type: string }
-        status: { type: string, enum: [queued, running, done, incomplete, failed] }
+        status: { type: string, enum: [queued, running, done, incomplete, failed, blocked], description: 'blocked = the site does not allow a scan (bot protection, robots.txt, redirect to another site; C-6a, C-6e, C-BOT), errorDe says why' }
         queuePosition: { type: integer }
         pagesDone: { type: integer }
         pagesTotal: { type: integer }
         score: { type: integer, minimum: 0, maximum: 100, nullable: true }
         expiresAt: { type: string, format: date-time }
-        errorDe: { type: string, description: 'German reason when status = failed' }
+        errorDe: { type: string, description: 'German reason when status = failed or blocked' }
         disclaimerDe: { type: string }
         keyboardAllPages: { type: boolean }
         keyboardMaxPresses: { type: integer }
         keyboardPagesProbed: { type: integer, description: 'pages that got a keyboard result (A5)' }
+        shopSystem: { type: string, description: 'detected shop system, e.g. WooCommerce (C-6f); absent = unknown' }
+        isShop: { type: boolean, description: 'shop signals found (C-6d); false = R5-R7 not_applicable' }
+        scannedHost: { type: string, description: 'host actually scanned after a same-site redirect of the start page (C-6e)' }
+        notesDe: { type: array, items: { type: string }, description: 'German hints about the crawl (overlay, empty pages, bot protection, no shop; C-6)' }
     RuleResult:
       type: object
       properties:
         ruleId: { type: string }
-        state: { type: string, enum: [passed, failed, not_applicable, not_assessable] }
+        state: { type: string, enum: [passed, failed, not_applicable, not_assessable, info], description: 'info only for information checks (I-rules, S-5), never scored' }
+        info:
+          type: object
+          description: 'Table and copyable examples of an information check (S-5, I1)'
+          properties:
+            rows: { type: array, items: { type: object, properties: { labelDe: { type: string }, valueDe: { type: string }, quoteDe: { type: string } } } }
+            codes: { type: array, items: { type: object, properties: { titleDe: { type: string }, code: { type: string }, noteDe: { type: string } } } }
         decidedBy: { type: string, enum: [structural, dictionary, pattern, ai] }
         pagesAffected: { type: integer }
         noteDe: { type: string, description: 'German note on the result, e.g. A5 limit reached (A5-7)' }
@@ -184,6 +201,8 @@ components:
         sub: { type: string, nullable: true }
         explanationDe: { type: string }
         hasCrop: { type: boolean, description: 'true when GET …/findings/{findingId}/crop.jpg has an image' }
+        hasAfterCrop: { type: boolean, description: 'true when GET …/findings/{findingId}/after.jpg has an image (FX-1c)' }
+        group: { type: string, description: 'id of the group leader when the same element was found on several pages (RP-14); absent = alone' }
         fix: { $ref: '#/components/schemas/Suggestion' }
     FindingDetail:
       allOf:
@@ -263,3 +282,24 @@ components:
         code: { type: string, nullable: true }
         noteDe: { type: string, nullable: true }
         reviewNoticeDe: { type: string, nullable: true, description: 'set when origin = ai' }
+        after: { type: string, description: 'the snippet with the fix applied, HTML source (FX-1b)' }
+        whereDe: { type: string, description: 'where the change is usually made in the detected shop system (FX-3)' }
+        template:
+          type: object
+          description: 'adjustable fix (FX-2a); clients fill {{name}} placeholders HTML-escaped like fixes.Fill (FX-2b)'
+          properties:
+            textDe: { type: string }
+            code: { type: string }
+            after: { type: string }
+            params:
+              type: array
+              items:
+                type: object
+                properties:
+                  name: { type: string }
+                  kind: { type: string, enum: [text, color, select] }
+                  labelDe: { type: string }
+                  value: { type: string }
+                  options: { type: array, items: { type: string } }
+                  check: { type: string, enum: [contrast, alt, label, lang], description: 'live check (FX-2c); contrast adds the derived placeholder ratio' }
+                  context: { type: object, additionalProperties: { type: string } }

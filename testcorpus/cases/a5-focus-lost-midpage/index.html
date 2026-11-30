@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Startseite</title></head>
+<body><header><nav><a href="/tassen">Tassen</a> <a href="/teller">Teller</a></nav></header>
+<main><h1>Lindenhof Keramik</h1>
+<div id="banner"><a href="/angebot-1" id="slide">Angebot der Woche</a></div>
+<p>Handgemachte Keramik.</p></main>
+<footer><a href="/impressum">Impressum</a> <a href="/datenschutz">Datenschutz</a> <a href="/agb">AGB</a></footer>
+<script>
+// a banner that re-renders the focused slide: the focused link is removed, so focus falls back to <body> in the
+// middle of the page; the new link and the footer stay reachable
+document.getElementById("slide").addEventListener("focus", function () {
+  var n = document.createElement("a"); n.href = "/angebot-2"; n.textContent = "Angebot der Woche";
+  document.getElementById("banner").replaceChildren(n);
+});
+</script>
+</body></html>

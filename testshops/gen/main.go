@@ -171,8 +171,8 @@ func layout(s Shop, p page) string {
 	if d.WithdrawalFunction {
 		b.WriteString(`    <a href="widerruf.html#formular" class="withdraw">Vertrag widerrufen</a>` + "\n") // R7
 	}
-	fmt.Fprintf(&b, `  </nav>
-  <p>© 2026 %s</p>
+	b.WriteString("  </nav>\n" + social(d.IconOnlySocial))
+	fmt.Fprintf(&b, `  <p>© 2026 %s</p>
 </footer>
 <script>
   document.querySelectorAll('[data-cookie]').forEach(function (b) {
@@ -294,6 +294,23 @@ func cartBody(s Shop) string {
 <p>Zwischensumme: %s, zzgl. 4,90 € Versand.</p>
 <p><a class="button" href="kasse.html">Zur Kasse</a></p>
 %s`, e(p.Name), e(p.Price), second, e(p.Price), voucher(s))
+}
+
+// social is the footer's row of social media links. With the planted A7 defect the links are bare icons without a
+// name; otherwise each carries an aria-label.
+func social(iconOnly bool) string {
+	const icon = `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><circle cx="10" cy="10" r="8"/></svg>`
+	var b strings.Builder
+	b.WriteString(`  <p class="social">`)
+	for _, n := range []struct{ name, url string }{{"Instagram", "https://www.instagram.com/"}, {"Facebook", "https://www.facebook.com/"}} {
+		label := ` aria-label="` + n.name + `"`
+		if iconOnly {
+			label = "" // A7: no name for screen readers
+		}
+		fmt.Fprintf(&b, `<a href="%s"%s>%s</a> `, n.url, label, icon)
+	}
+	b.WriteString("</p>\n")
+	return b.String()
 }
 
 // voucher is the cart's voucher control: a real button, or the planted A5 defect (div with onclick).
@@ -523,6 +540,9 @@ func expected(s Shop, pages []page) Expected {
 	if d.ClickableDivOnCart {
 		add("warenkorb.html", "A5", "„Gutschein einlösen“ ist ein div mit onclick, nicht per Tastatur bedienbar")
 	}
+	if d.IconOnlySocial {
+		add("alle Seiten", "A7", "Social-Media-Links im Footer sind nur Symbole ohne Namen")
+	}
 	if d.ImpressumNoEmail {
 		add("impressum.html", "R1", "E-Mail-Adresse fehlt")
 	}
@@ -556,7 +576,7 @@ func expected(s Shop, pages []page) Expected {
 	return Expected{
 		Shop: s.Name, StartPath: s.Slug + "/", Kind: s.Kind, Expected: s.Expected, ExpectedScore: s.ExpectedScore,
 		Pages: files, Planted: pl,
-		Note: "expected/expectedScore cover the implemented rules (A1-A6, R1, R2, R5). Other R-rule defects are planted and listed for later.",
+		Note: "expected/expectedScore cover the implemented rules (A1-A7, R1, R2, R5). Other R-rule defects are planted and listed for later.",
 	}
 }
 
@@ -583,12 +603,12 @@ func overview(all []Shop) string {
 <p><strong>Fiktive</strong> Webshops mit absichtlich eingebauten Fehlern, zum Testen des Webshop-Checks (Software-Praktikum WS 2026/27, Gruppe 9). Es gibt keine echten Produkte, nichts kann bestellt werden, alle Firmendaten sind erfunden.</p>
 <p>Zum Testen die Adresse eines Shops kopieren und im Webshop-Check prüfen lassen. Die erwarteten Ergebnisse stehen in der Tabelle und in der Datei <code>expected.json</code> jedes Shops.</p>
 <table>
-  <thead><tr><th scope="col">Shop</th><th scope="col">Art</th><th scope="col">Erwartet (A1–A6, R1, R2, R5)</th><th scope="col">Erwarteter Score</th></tr></thead>
+  <thead><tr><th scope="col">Shop</th><th scope="col">Art</th><th scope="col">Erwartet (A1–A7, R1, R2, R5)</th><th scope="col">Erwarteter Score</th></tr></thead>
   <tbody>
 `)
 	for _, s := range all {
 		var parts []string
-		for _, r := range []string{"A1", "A2", "A3", "A4", "A5", "A6", "R1", "R2", "R5"} {
+		for _, r := range []string{"A1", "A2", "A3", "A4", "A5", "A6", "A7", "R1", "R2", "R5"} {
 			state := "bestanden"
 			if s.Expected[r] == "failed" {
 				state = "nicht bestanden"

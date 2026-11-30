@@ -1,0 +1,1 @@
+{ "spec": ["A4-1"], "kind": "defect", "source": "fieldtest-1 W5 (visible h1 with aria-hidden, reported as no-h1 before)", "expect": { "A4": "failed" } }

@@ -1,0 +1,17 @@
+{
+  "_spec": "FX-2b: the app fills fix templates exactly like backend/internal/fixes (Fill, Values, RatioDe). Run by Go (fixes/parity_test.go) and Dart (frontend/test/fix_template_test.dart).",
+  "fill": [
+    {"template": "alt=\"{{alt}}\"", "values": {"alt": "Grüntee \"Sencha\" <Bio> & mehr"}, "want": "alt=\"Grüntee &#34;Sencha&#34; &lt;Bio&gt; &amp; mehr\""},
+    {"template": "<label for=\"feld-1\">{{labelText}}</label>", "values": {"labelText": "E-Mail"}, "want": "<label for=\"feld-1\">E-Mail</label>"},
+    {"template": "{{a}} und {{b}} und {{unbekannt}}", "values": {"a": "1", "b": "it's"}, "want": "1 und it&#39;s und {{unbekannt}}"},
+    {"template": "color: {{suggestedFg}};", "values": {"suggestedFg": "#595959"}, "want": "color: #595959;"},
+    {"template": "{{x}}{{x}}", "values": {"x": "{{y}}", "y": "nein"}, "want": "{{y}}{{y}}"}
+  ],
+  "ratio": [
+    {"fg": "#595959", "bg": "#ffffff", "want": "7,0"},
+    {"fg": "#767676", "bg": "#ffffff", "want": "4,5"},
+    {"fg": "#777777", "bg": "#ffffff", "want": "4,4"},
+    {"fg": "rgb(0, 0, 0)", "bg": "#fff", "want": "21,0"},
+    {"fg": "#999", "bg": "rgb(255, 255, 255)", "want": "2,8"}
+  ]
+}

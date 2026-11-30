@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,9 +20,12 @@ type fakeSource struct {
 	total      int                      // reported through progress when > 0
 	gotKB      *crawler.KeyboardOptions // records the keyboard options it was called with
 	delay      time.Duration            // waits this long (or until ctx ends)
+	challenged int
+	host       string
+	skipped    []string
 }
 
-func (f fakeSource) Pages(ctx context.Context, _ string, kb crawler.KeyboardOptions, progress func(done, total int)) ([]rules.Page, bool, error) {
+func (f fakeSource) Pages(ctx context.Context, _ string, kb crawler.KeyboardOptions, progress func(done, total int)) (Crawled, error) {
 	if f.gotKB != nil {
 		*f.gotKB = kb
 	}
@@ -29,13 +33,13 @@ func (f fakeSource) Pages(ctx context.Context, _ string, kb crawler.KeyboardOpti
 		select {
 		case <-time.After(f.delay):
 		case <-ctx.Done():
-			return nil, true, ctx.Err()
+			return Crawled{Incomplete: true}, ctx.Err()
 		}
 	}
 	if progress != nil && f.total > 0 {
 		progress(len(f.pages), f.total)
 	}
-	return f.pages, f.incomplete, f.err
+	return Crawled{Pages: f.pages, Incomplete: f.incomplete, Challenged: f.challenged, Host: f.host, Skipped: f.skipped}, f.err
 }
 
 func page(html string) rules.Page { return rules.Page{URL: "https://shop.example/", HTML: html} }
@@ -238,5 +242,23 @@ func TestRunCopiesFixAndExplanation(t *testing.T) {
 	s, _ := st.Get("s1")
 	if len(s.Findings) != 1 || s.Findings[0].Fix == nil || s.Findings[0].Fix.TextDe != "t" || s.Findings[0].ExplanationDe != "e" {
 		t.Fatalf("findings = %+v", s.Findings)
+	}
+}
+
+// Spec: FX-3 — with a detected shop system the fix gets the "where" sentence; without one it stays empty.
+func TestRunAddsWhereDe(t *testing.T) {
+	for _, c := range []struct{ body, want string }{
+		{`<body><script src="https://cdn.shopify.com/s/x.js"></script></body>`, "Shopify: meist im Theme-Code"},
+		{`<body></body>`, ""},
+	} {
+		var released []string
+		r, st := newRunner(fakeSource{pages: []rules.Page{page(`<html lang="de">` + c.body + `</html>`)}}, &released)
+		r.Rules = []rules.Rule{fixRule{}}
+		seed(t, st, "accessibility")
+		r.Run(context.Background(), Job{ScanID: "s1", ClientKey: "k"})
+		s, _ := st.Get("s1")
+		if got := s.Findings[0].Fix.WhereDe; (c.want == "" && got != "") || !strings.Contains(got, c.want) {
+			t.Errorf("whereDe = %q, want %q", got, c.want)
+		}
 	}
 }

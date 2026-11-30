@@ -17,10 +17,31 @@ import (
 	"compliancechecker/internal/ssrf"
 )
 
-const (
-	maxRedirects = 5
-	UserAgent    = "ComplianceCheckerBot/0.1 (research project; contact URL to be added)"
-)
+const maxRedirects = 5
+
+// AcceptLanguage is sent by the fetcher and the browser (C-7d): shops pick language and region from it and the IP.
+const AcceptLanguage = "de-DE,de;q=0.9,en;q=0.5"
+
+// BotToken is our robots.txt product token (C-BOT, RFC 9309).
+const BotToken = "ComplianceCheckerBot"
+
+// DefaultBotInfoURL is the public page that explains the bot (frontend/web/bot.html).
+const DefaultBotInfoURL = "https://check.patrick-faessler.dev/bot.html"
+
+// UserAgent is sent by the fetcher and the browser (C-BOT): product token, version and a contact URL.
+// Set it once at start-up with SetBotInfoURL, before any request.
+var UserAgent = userAgent(DefaultBotInfoURL)
+
+func userAgent(info string) string {
+	return BotToken + "/0.2 (+" + info + "; accessibility and EU e-commerce check, no AI training)"
+}
+
+// SetBotInfoURL points the User-Agent at another bot info page (env BOT_INFO_URL), e.g. for a self-hosted copy.
+func SetBotInfoURL(info string) {
+	if info != "" {
+		UserAgent = userAgent(info)
+	}
+}
 
 // Client fetches public pages only.
 type Client struct {
@@ -103,6 +124,7 @@ func (c *Client) Get(ctx context.Context, rawURL string) (Page, error) {
 	}
 	req.Header.Set("User-Agent", UserAgent)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	req.Header.Set("Accept-Language", AcceptLanguage)
 	resp, err := c.hc.Do(req)
 	if err != nil {
 		return Page{}, fmt.Errorf("fetch: %w", err)

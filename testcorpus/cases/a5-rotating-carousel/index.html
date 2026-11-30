@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Startseite</title>
+<style>.slide{display:inline-block;width:200px}</style></head>
+<body><header><nav><a href="/kategorie-1">Kategorie 1</a> <a href="/kategorie-2">Kategorie 2</a> <a href="/kategorie-3">Kategorie 3</a> <a href="/kategorie-4">Kategorie 4</a> <a href="/kategorie-5">Kategorie 5</a> <a href="/kategorie-6">Kategorie 6</a> <a href="/kategorie-7">Kategorie 7</a> <a href="/kategorie-8">Kategorie 8</a> <a href="/kategorie-9">Kategorie 9</a> <a href="/kategorie-10">Kategorie 10</a> <a href="/kategorie-11">Kategorie 11</a> <a href="/kategorie-12">Kategorie 12</a></nav></header>
+<main><h1>Ökoversand Kiefernhain</h1>
+<div id="slider">
+<div class="slide" aria-hidden="false"><a href="/p1">Teelichter</a></div>
+<div class="slide" aria-hidden="true"><a href="/p2" tabindex="-1">Wasserkocher</a></div>
+<div class="slide" aria-hidden="true"><a href="/p3" tabindex="-1">Bettwäsche</a></div>
+</div>
+<p>Nachhaltig einkaufen.</p><a href="/kontakt">Kontakt</a></main>
+<script>
+// autoplay moves on while the visitor tabs through the header (here: when "Kategorie 6" gets focus, so the test does
+// not depend on timing): the first slide is then taken out of the tab order on purpose
+var moved = false;
+document.addEventListener("focusin", function (e) {
+  if (moved || e.target.getAttribute("href") !== "/kategorie-6") return;
+  moved = true;
+  document.querySelectorAll(".slide").forEach(function (el, k) {
+    el.setAttribute("aria-hidden", k === 1 ? "false" : "true");
+    var a = el.querySelector("a"); if (k === 1) a.removeAttribute("tabindex"); else a.setAttribute("tabindex", "-1");
+  });
+});
+</script>
+</body></html>

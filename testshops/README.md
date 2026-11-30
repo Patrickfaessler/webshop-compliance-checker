@@ -3,13 +3,14 @@
 Four **fictional** webshops with deliberately planted defects, for testing the whole flow: crawl, rules, score, report.
 Spec: `specs/09-testing.md` (T-3).
 
-| Shop | Folder | Kind | Expected (A1, A2, A3, A4, A6) | Score |
+| Shop | Folder | Kind | Expected (scored rules A1–A7, R1, R2, R5; I1 is always `info`) | Score |
 | --- | --- | --- | --- | --- |
 | Teehaus Bergkristall | `site/teehaus/` | exemplary | all passed | 100 % |
 | Radwerk Alpin | `site/radwerk/` | many defects | all failed | 0 % |
-| Seifenmanufaktur Lavendel | `site/seifen/` | mixed | A1, A2, A4 failed; A3, A6 passed | 40 % |
-| Kaffeerösterei Nebelhorn | `site/roesterei/` | React single-page app, built from `react/` | A1, A2, A3, A5 failed; A4, A6, R1, R2, R5 passed (see `knownGaps`) | 50 % |
+| Seifenmanufaktur Lavendel | `site/seifen/` | mixed | A1, A2, A4 failed; all others passed | 73 % |
+| Kaffeerösterei Nebelhorn | `site/roesterei/` | React single-page app, built from `react/` | A1, A2, A3, A5, A7 failed; A4, A6, R1, R2, R5 passed | 45 % |
 
+Since 2026-11-30 Radwerk also has the planted A7 defect (social icons without a name); Teehaus and Seifen label theirs.
 Each shop's `expected.json` lists the expected state per implemented rule, the expected score, all pages, and every
 planted defect (page, rule, what). Legal defects for R1–R7 are planted and listed already; the scanner does not check them yet.
 
@@ -62,7 +63,8 @@ It tests the crawler as much as the rules; every planted defect and crawler trap
 
 The HTML is generated; do not edit `site/` by hand.
 
-Generated shops (teehaus, radwerk, seifen; the generator leaves `site/roesterei/` alone):
+Generated shops (teehaus, radwerk, seifen). The generator empties `site/` first, except the shops other builds write
+(`external` in `gen/main.go`: `site/roesterei/`):
 
 1. Edit `gen/shops.go` (shop data and defect flags) or `gen/main.go` (page templates). Update `Expected`/`ExpectedScore`.
 2. Regenerate: `cd testshops/gen; go run . ../site`

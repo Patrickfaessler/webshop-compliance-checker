@@ -91,3 +91,19 @@ func TestFindLinkedFileURLs(t *testing.T) {
 		t.Errorf("got %+v", l)
 	}
 }
+
+// Spec: C-6c — a legal page that was almost empty after loading is found but not loaded ("nicht prüfbar").
+func TestFindLinkedEmptyTarget(t *testing.T) {
+	imp := page("https://s.at/impressum", `<div id="app"></div>`)
+	imp.Empty = true
+	in := rules.Input{Pages: []rules.Page{
+		page("https://s.at/", `<footer><a href="/impressum">Impressum</a></footer>`), imp,
+	}}
+	if l := FindLinked(in, lexicon.LegalNotice); !l.Found || l.Loaded {
+		t.Errorf("linked: got %+v, want found and not loaded", l)
+	}
+	in = rules.Input{Pages: []rules.Page{page("https://s.at/", `<p>Start</p>`), imp}} // no link, path match only
+	if l := FindLinked(in, lexicon.LegalNotice); !l.Found || l.Loaded {
+		t.Errorf("by path: got %+v, want found and not loaded", l)
+	}
+}

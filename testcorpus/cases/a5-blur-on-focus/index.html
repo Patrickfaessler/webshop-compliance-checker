@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Startseite</title></head>
+<body><header><nav><a href="/tassen">Tassen</a> <a href="/teller">Teller</a></nav></header>
+<main><h1>Lindenhof Keramik</h1>
+<a href="/angebot" id="deal">Angebot der Woche</a>
+<p>Handgemachte Keramik.</p></main>
+<footer><a href="/impressum">Impressum</a> <a href="/datenschutz">Datenschutz</a></footer>
+<script>
+// "no outline on click" hack: the link drops its focus at once, so a keyboard user can never activate it
+document.getElementById("deal").addEventListener("focus", function () { this.blur(); });
+</script>
+</body></html>

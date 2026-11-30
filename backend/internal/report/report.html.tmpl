@@ -71,6 +71,14 @@ pre { background: var(--soft); border: 1px solid var(--line); border-radius: 4px
 .posnote { font-size: .9rem; border-left: 4px solid var(--line); padding-left: 8px; }
 .crop { position: relative; line-height: 0; margin-top: 8px; border: 1px solid var(--line); overflow: hidden; border-radius: 4px; }
 .crop img { width: 100%; height: auto; display: block; }
+.group ul { margin: 4px 0 8px 1.2em; padding: 0; font-size: .85rem; word-break: break-all; }
+.group p { margin: 6px 0 0; }
+.ba { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.ba figure { margin: 0; }
+.ba figcaption, .ba-label { font-size: .85rem; font-weight: 700; margin: 6px 0 2px; }
+.ba .crop { margin-top: 0; }
+pre.after { border-left: 4px solid var(--focus); }
+@media (max-width: 600px) { .ba { grid-template-columns: 1fr; } }
 .cropmark { position: absolute; border: 3px solid var(--mark); min-width: 8px; min-height: 8px; }
 footer { margin-top: 40px; }
 @media (max-width: 900px) {
@@ -107,10 +115,12 @@ footer { margin-top: 40px; }
     <dt>Status</dt><dd>{{.StatusDe}}</dd>
     <dt>Geprüfte Seiten</dt><dd>{{.PagesScanned}}</dd>
     <dt>Prüfbereiche</dt><dd>{{.AreasDe}}</dd>
+    {{if .ShopSystem}}<dt>Shopsystem</dt><dd>{{.ShopSystem}} (automatisch erkannt)</dd>{{end}}
     {{if .KeyboardDe}}<dt>Tastatur</dt><dd>{{.KeyboardDe}}{{if .KeyboardPages}}<ul class="kb-pages">{{range .KeyboardPages}}<li>{{.}}</li>{{end}}</ul>{{end}}</dd>{{end}}
     <dt>Bericht erstellt</dt><dd>{{.GeneratedDe}}</dd>
   </dl>
   <p class="note"><strong>Wichtiger Hinweis:</strong> {{.Disclaimer}}</p>
+  {{if .NotesDe}}<section aria-labelledby="crawl-notes"><h2 id="crawl-notes">Hinweise zur Prüfung</h2><ul class="crawl-notes">{{range .NotesDe}}<li>{{.}}</li>{{end}}</ul></section>{{end}}
 </header>
 
 <main>
@@ -136,8 +146,23 @@ footer { margin-top: 40px; }
   {{else}}<p>Für die gewählten Bereiche wurden keine Regeln ausgeführt.</p>{{end}}
 </section>
 
+{{if .Infos}}<section aria-labelledby="hinweise">
+  <h2 id="hinweise">Hinweise (keine Pflicht)</h2>
+  {{range .Infos}}<div class="info">
+    <h3>{{.ID}} {{.NameDe}}</h3>
+    <p><strong>{{.NoteDe}}</strong></p>
+    <table>
+      <tbody>
+      {{range .Rows}}<tr><th scope="row">{{.LabelDe}}</th><td>{{.ValueDe}}{{if .QuoteDe}}<pre>{{.QuoteDe}}</pre>{{end}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{range .Codes}}<h4>{{.TitleDe}}</h4><pre><code>{{.Code}}</code></pre>{{if .NoteDe}}<p class="note">{{.NoteDe}}</p>{{end}}{{end}}
+  </div>{{end}}
+</section>{{end}}
+
 <section aria-labelledby="probleme">
-  <h2 id="probleme">Gefundene Probleme ({{.FindingCount}})</h2>
+  <h2 id="probleme">Gefundene Probleme ({{if ne .ElementCount .FindingCount}}{{.ElementCount}} Elemente, {{.FindingCount}} Fundstellen{{else}}{{.FindingCount}}{{end}})</h2>
   {{if .Sections}}
   <p>Jede Fundstelle ist im Screenshot der Seite mit ihrer Nummer markiert. Ein Klick auf die Markierung springt zur Beschreibung und umgekehrt.</p>
   <ol class="toc">{{range .Sections}}<li><a href="#p-{{.N}}">{{.URL}}</a> ({{len .Cards}})</li>{{end}}</ol>
@@ -170,13 +195,22 @@ footer { margin-top: 40px; }
           </div>
           {{if .Summary}}<p>{{.Summary}}</p>{{end}}
           {{if .PosNote}}<p class="posnote">{{.PosNote}}</p>{{end}}
-          {{if .HasCrop}}<div class="crop"><img src="{{.CropSrc}}" alt="{{.CropAlt}}"><span class="cropmark" style="{{.CropMark.Style}}"><span aria-hidden="true">{{.N}}</span></span></div>{{end}}
+          {{if .HasAfterCrop}}<div class="ba">
+            <figure><figcaption>Vorher</figcaption><div class="crop"><img src="{{.CropSrc}}" alt="{{.CropAlt}}, vorher"><span class="cropmark" style="{{.CropMark.Style}}"><span aria-hidden="true">{{.N}}</span></span></div></figure>
+            <figure><figcaption>Nachher (Vorschau mit dem Vorschlag)</figcaption><div class="crop"><img src="{{.AfterSrc}}" alt="Ausschnitt um Fundstelle {{.N}}, nachher mit dem Vorschlag"></div></figure>
+          </div>{{else if .HasCrop}}<div class="crop"><img src="{{.CropSrc}}" alt="{{.CropAlt}}"><span class="cropmark" style="{{.CropMark.Style}}"><span aria-hidden="true">{{.N}}</span></span></div>{{end}}
           <p class="loc">Stelle: <code>{{.Selector}}</code></p>
+          {{if .GroupPages}}<div class="group"><p><strong>Gleiches Element auf {{len .GroupPages}} Seiten:</strong></p>
+            <ul>{{range .GroupFirst}}<li>{{.}}</li>{{end}}</ul>
+            {{if .GroupRest}}<details><summary>{{len .GroupRest}} weitere Seiten</summary><ul>{{range .GroupRest}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
+          </div>{{end}}
           {{if .Snippet}}<pre><code>{{.Snippet}}</code></pre>{{end}}
           {{with .Fix}}<div class="fix">
             <h5>So können Sie es beheben <span class="origin">(Vorlage)</span></h5>
             <p>{{.TextDe}}</p>
+            {{if .WhereDe}}<p class="note">{{.WhereDe}}</p>{{end}}
             {{if .Code}}<pre><code>{{.Code}}</code></pre>{{end}}
+            {{if .After}}<p class="ba-label">Nachher:</p><pre class="after"><code>{{.After}}</code></pre>{{end}}
             {{if .NoteDe}}<p class="note">{{.NoteDe}}</p>{{end}}
           </div>{{end}}
         </li>

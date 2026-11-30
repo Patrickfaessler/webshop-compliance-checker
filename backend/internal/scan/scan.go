@@ -27,6 +27,7 @@ const (
 	Done       Status = "done"
 	Incomplete Status = "incomplete"
 	Failed     Status = "failed"
+	Blocked    Status = "blocked" // the site does not allow a scan (C-6a, C-6e, C-BOT); ErrorDe says why
 )
 
 type RuleResult struct {
@@ -34,7 +35,8 @@ type RuleResult struct {
 	State         rules.State
 	DecidedBy     rules.DecidedBy
 	PagesAffected int
-	NoteDe        string // A5-7
+	NoteDe        string            // A5-7
+	Info          *rules.InfoReport // information checks (S-5, I1); memory only, not in the PostgreSQL store
 }
 
 type Finding struct {
@@ -54,6 +56,9 @@ type Finding struct {
 	// Position is "" when the page was not captured. Not persisted by the PostgreSQL store.
 	Position string
 	Box      *Box
+	AfterBox *Box // FX-1c: the element on Shot.AfterImage; nil = no visual preview
+	// Group is the ID of the group leader when the same element was found on several pages (RP-14); "" = alone.
+	Group string
 }
 
 // Box is a rectangle in CSS px of a page screenshot.
@@ -68,7 +73,8 @@ type Shot struct {
 	Width         int    // CSS px
 	Height        int
 	ViewportWidth int
-	Truncated     bool // page was longer than the height limit
+	Truncated     bool   // page was longer than the height limit
+	AfterImage    []byte // FX-1c: the page with the fix previews applied (same size); nil = none
 }
 
 type Scan struct {
@@ -90,9 +96,14 @@ type Scan struct {
 	KeyboardAllPages   bool
 	KeyboardMaxPresses int
 	KeyboardPages      []string
-	CreatedAt          time.Time
-	FinishedAt         time.Time
-	ExpiresAt          time.Time
+	// What the crawl found out about the site (C-6). Memory only, not in the PostgreSQL store.
+	ShopSystem  string   // "" = unknown (C-6f)
+	IsShop      bool     // shop signals found (C-6d)
+	ScannedHost string   // host actually scanned after a same-site redirect (C-6e); "" = Host
+	NotesDe     []string // German hints about the crawl, shown at the top of the report
+	CreatedAt   time.Time
+	FinishedAt  time.Time
+	ExpiresAt   time.Time
 }
 
 // NewID returns a random 128-bit URL-safe id (F11).

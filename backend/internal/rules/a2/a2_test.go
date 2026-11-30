@@ -64,3 +64,12 @@ func TestMeta(t *testing.T) {
 		t.Fatalf("%+v", m)
 	}
 }
+
+// Spec: A2 Logic 2, A7 Logic 2 (W7 D7) — an image with alt="" as the only content of a link is A7's finding
+// (control without a name), not A2's: A2 judges images only.
+func TestEmptyAltOnlyContentIsA7(t *testing.T) {
+	res := run(t, `<html><body><a href="/geschenke"><img src="t.jpg" alt=""></a></body></html>`, &rules.AxeReport{})
+	if res.State == rules.Failed {
+		t.Errorf("A2 still judges the link: %+v", res.Findings)
+	}
+}

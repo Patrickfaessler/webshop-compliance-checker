@@ -57,7 +57,8 @@ func (f *inflight) idleFor() time.Duration {
 
 // settleScript installs a MutationObserver once and reports the time since the last DOM change and
 // whether a loading indicator is visible: [aria-busy="true"], or role=status/progressbar or a
-// .loading/.spinner/.skeleton element whose text says it is loading (de/en). Spec: C-1a.
+// .loading/.spinner/.skeleton element whose text says it is loading (de/en), or any visible text that is only a
+// loading phrase (W5). Spec: C-1a.
 const settleScript = `(() => {
   if (!window.__wccSettle) {
     window.__wccSettle = { last: performance.now() };
@@ -70,6 +71,17 @@ const settleScript = `(() => {
   if (!busy) {
     busy = Array.from(document.querySelectorAll('[role="status"],[role="progressbar"],.loading,.spinner,.skeleton'))
       .some((el) => visible(el) && (el.getAttribute('role') === 'progressbar' || word.test(el.textContent || '')));
+  }
+  if (!busy && document.body) {
+    // W5: a visible placeholder whose whole text is a loading phrase ("Wird geladen …"), e.g. a product template
+    // waiting for its data
+    const only = /^(wird geladen|lädt|laden|bitte warten|loading|please wait)\s*(…|\.\.\.|\.)?$/i;
+    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let t = tw.nextNode(), i = 0; t && i < 5000 && !busy; t = tw.nextNode(), i++) {
+      const s = t.data.trim();
+      if (s.length > 0 && s.length < 25 && only.test(s) && t.parentElement && visible(t.parentElement) &&
+          !t.parentElement.closest('script,style,noscript,template')) busy = true;
+    }
   }
   return { quietMs: performance.now() - window.__wccSettle.last, busy };
 })()`
@@ -84,7 +96,8 @@ type settleState struct {
 func waitSettled(ctx context.Context, net *inflight) error {
 	start := time.Now()
 	// install the observer right away, so DOM changes during the first settleMin count too
-	if _, err := chromedp.Run(ctx, chromedp.Evaluate[settleState](settleScript)); err != nil {
+	// C-1b: a document replaced by script meanwhile only means "not settled yet"; the script installs again on it
+	if _, err := chromedp.Run(ctx, chromedp.Evaluate[settleState](settleScript)); err != nil && !replaced(err) {
 		return err
 	}
 	for {
@@ -99,6 +112,9 @@ func waitSettled(ctx context.Context, net *inflight) error {
 			continue
 		}
 		st, err := chromedp.Run(ctx, chromedp.Evaluate[settleState](settleScript))
+		if replaced(err) {
+			continue
+		}
 		if err != nil {
 			return err
 		}
