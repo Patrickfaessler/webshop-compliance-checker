@@ -43,7 +43,8 @@ Availability of domains and trademarks is **not** checked.
 Suggestion: **Lupe** or **CartCheck**. Pick one, then replace "working title" in the specs and `README.md`.
 
 ## W7: decisions after field test 1 (decided 2026-11-30)
-All nine questions were decided as recommended: D1 viewport 1280×900 (C-9), D2 obey robots.txt now, owner check later
-(C-10), D3 legal rules stay de/en only (French dropped by the team the same day) + R1 scope (01-legal-scope), D4 A1 pseudo-element overlap (A1 logic 4, A1-6), D5 Escape before
-trap (A5-10), D6 weak-focus hint (A5-12), D7 new rule A7, D8 R2 5/6 → not_assessable (R2-10), D9 notes (C-6g, A1
-logotypes, A6 helper documents). Decision list: Claude Docs "W7 – Decisions needed after field test 1".
+All nine questions were decided, eight as recommended: D1 viewport 1280×900 (C-9); D2 obey robots.txt now (C-10a),
+owner check C-10b fully specified but postponed (it would only see an empty cart); D3 changed: legal rules stay de/en
+only, French dropped, R1 scope = EU minimum (01-legal-scope); D4 A1 pseudo-element overlap (A1 logic 6, A1-6); D5
+Escape before trap (A5-10); D6 weak-focus hint (A5-12); D7 new rule A7; D8 R2 5/6 → not_assessable (R2-10); D9 notes
+(C-6g, A1 logotypes, A6 helper documents). Decision list: Claude Docs "W7 – Decisions needed after field test 1".
