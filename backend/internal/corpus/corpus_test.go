@@ -37,6 +37,8 @@ type expected struct {
 	Expect map[string]string `json:"expect"`
 	// NoteNotContains: rule ID → text the rule's NoteDe must not contain (a wrong note is a false alarm too).
 	NoteNotContains map[string]string `json:"noteNotContains"`
+	// NoteContains: rule ID → text the rule's NoteDe must contain (e.g. why a rule is not assessable).
+	NoteContains map[string]string `json:"noteContains"`
 	// Pending marks a case written before its fix (T-4e, red first): a mismatch is logged, not failed, and a
 	// pending case that already matches fails so the marker gets removed together with the fix.
 	Pending string `json:"pending"`
@@ -139,6 +141,9 @@ func TestCorpus(t *testing.T) {
 				var bad []string
 				if string(res.State) != want {
 					bad = append(bad, fmt.Sprintf("%s: state = %s, want %s (spec %v, findings %+v)", id, res.State, want, exp.Spec, res.Findings))
+				}
+				if want := exp.NoteContains[id]; want != "" && !strings.Contains(res.NoteDe, want) {
+					bad = append(bad, fmt.Sprintf("%s: note %q lacks %q", id, res.NoteDe, want))
 				}
 				if no := exp.NoteNotContains[id]; no != "" && strings.Contains(res.NoteDe, no) {
 					bad = append(bad, fmt.Sprintf("%s: note %q contains %q", id, res.NoteDe, no))
