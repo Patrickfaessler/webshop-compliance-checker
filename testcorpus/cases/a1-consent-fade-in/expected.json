@@ -1,0 +1,1 @@
+{"spec": ["A1-1"], "kind": "clean", "source": "fieldtest-1 W4", "expect": {"A1": "passed"}, "pending": "W4 A1 wait for animations"}

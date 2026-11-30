@@ -4,6 +4,9 @@
 //	go run ./cmd/fieldtest                       # scan every shop not yet scanned today
 //	go run ./cmd/fieldtest -only example -n 3    # only shops whose URL contains "example", at most 3
 //	go run ./cmd/fieldtest -metrics              # Markdown tables, no shop names
+//	go run ./cmd/fieldtest -reviewed ../fieldtest/out/2026-11-28   # re-scan only the shops reviewed there
+//	go run ./cmd/fieldtest -compare ../fieldtest/out/2026-11-28 -with ../fieldtest/out/2026-12-05
+//	                                             # replay (T-4f): new run against the reviewed one, no shop names
 //
 // The list (fieldtest/shops.csv: url,system,lang,added) and all output stay in the git-ignored fieldtest/ folder.
 package main
@@ -38,7 +41,31 @@ func main() {
 	only := flag.String("only", "", "only shops whose URL contains this text")
 	max := flag.Int("n", 0, "scan at most n shops (0 = all)")
 	metrics := flag.Bool("metrics", false, "print the metrics of all results and reviews instead of scanning")
+	compare := flag.String("compare", "", "replay (T-4f): folder with the reviewed baseline run; needs -with")
+	with := flag.String("with", "", "replay: folder with the new run")
+	manualDir := flag.String("manual", filepath.Join(root, "out", "manual"), "replay: folder with the reviewer's <slug>.manual.json files")
+	reviewed := flag.String("reviewed", "", "scan only the shops that have a review in this folder")
 	flag.Parse()
+
+	if *compare != "" {
+		if *with == "" {
+			log.Fatal("-compare needs -with <folder of the new run>")
+		}
+		base, err := fieldtest.Load(*compare)
+		if err != nil {
+			log.Fatal(err)
+		}
+		cur, err := fieldtest.LoadResults(*with)
+		if err != nil {
+			log.Fatal(err)
+		}
+		man, err := fieldtest.LoadManual(*manualDir)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Print(fieldtest.CompareMarkdown(fieldtest.Compare(base, cur, man)))
+		return
+	}
 
 	if *metrics {
 		pairs, err := fieldtest.Load(*out)
@@ -57,6 +84,13 @@ func main() {
 	f.Close()
 	if err != nil {
 		log.Fatal(err)
+	}
+	var onlyReviewed map[string]bool
+	if *reviewed != "" {
+		if onlyReviewed, err = fieldtest.ReviewedSlugs(*reviewed); err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("only the %d shops reviewed in %s", len(onlyReviewed), *reviewed)
 	}
 
 	fetch.SetBotInfoURL(os.Getenv("BOT_INFO_URL")) // C-BOT: same User-Agent and contact URL as the live service
@@ -87,6 +121,9 @@ func main() {
 			break
 		}
 		if *only != "" && !strings.Contains(s.URL, *only) {
+			continue
+		}
+		if onlyReviewed != nil && !onlyReviewed[fieldtest.Slug(s.URL)] {
 			continue
 		}
 		today := time.Now().Format("2006-01-02")

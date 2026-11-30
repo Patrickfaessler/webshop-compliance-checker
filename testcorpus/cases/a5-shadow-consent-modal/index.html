@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Startseite</title></head>
+<body><main><h1>Lindenhof Keramik</h1><a href="/tassen">Tassen</a> <a href="/teller">Teller</a></main>
+<aside id="cmp"></aside>
+<script>
+// a consent tool that renders its modal dialog in an open shadow root and keeps Tab inside it (allowed, A5 Logic 6)
+var root = document.getElementById("cmp").attachShadow({mode: "open"});
+root.innerHTML = '<div role="dialog" aria-modal="true" aria-label="Datenschutz-Einstellungen" style="position:fixed;bottom:0;left:0;right:0;background:#fff;padding:1em">' +
+  '<p>Wir verwenden Cookies.</p><button id="deny" style="outline:2px solid transparent" onfocus="this.style.outline=\'2px solid #000\'" onblur="this.style.outline=\'\'">Ablehnen</button> ' +
+  '<button id="accept" onfocus="this.style.outline=\'2px solid #000\'" onblur="this.style.outline=\'\'">Akzeptieren</button></div>';
+var deny = root.getElementById("deny"), accept = root.getElementById("accept");
+root.addEventListener("keydown", function (e) {
+  if (e.key !== "Tab") return;
+  e.preventDefault();
+  (root.activeElement === deny ? accept : deny).focus();
+});
+deny.focus();
+</script>
+</body></html>

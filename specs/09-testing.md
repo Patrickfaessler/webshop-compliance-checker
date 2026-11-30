@@ -46,6 +46,13 @@ Systematic scans of arbitrary real shops show how the rules behave outside our o
   per scan: runtime, pages visited, `blocked`/`incomplete` share, crashes. Shown next to the corpus metrics (T-2).
 - **T-4e Feedback loop:** every false alarm or crash becomes a minimal, anonymised `testcorpus/` case (invented names and
   text) before the fix, so it stays fixed.
+- **T-4f Replay (2026-11-30):** a reviewed run is the baseline for later runs, so a fix is measured without a new
+  manual review. `go run ./cmd/fieldtest -reviewed <baseline folder>` re-scans exactly the reviewed shops;
+  `-compare <baseline folder> -with <new folder>` matches findings by rule, page URL (no fragment, no trailing slash)
+  and selector and prints per rule: false alarms gone / still there, real defects kept / lost, new (unreviewed)
+  findings, and the rule state's agreement with the reviewer's own blind verdict (`<slug>.manual.json`, format
+  `fieldtest-manual`, from `-manual`, default `fieldtest/out/manual`) before → after. Aggregates only, no shop names.
+  A selector that changed because the shop changed its markup counts as "gone"/"lost": check those by hand.
 - The earlier plan "10 shops in the Salzburg region compared with a manual review" is part of T-4.
 - **First run (2026-11-28, from vps1):** see C-7 for the crawler findings and RP-14 for repeated elements. Recorded per
   result in future: phase timing (C-7a) and the scanner location, because shops answer by region (C-7d).
