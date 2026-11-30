@@ -1,0 +1,1 @@
+{"spec": ["A5-10"], "kind": "clean", "source": "fieldtest-1 review, W7 D5 (a search layer closed by Escape was reported as a trap)", "expect": {"A5": "passed"}}
