@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"compliancechecker/internal/crawler"
 	"compliancechecker/internal/scan"
 	"compliancechecker/internal/worker"
 )
@@ -98,17 +99,19 @@ type FindingRef struct {
 
 // Result is what the runner writes per shop and day (T-4b, T-4d).
 type Result struct {
-	Format         string        `json:"format"` // "fieldtest-result"
-	Version        int           `json:"version"`
-	Shop           Shop          `json:"shop"`
-	Date           string        `json:"date"` // YYYY-MM-DD
-	StartedAt      time.Time     `json:"startedAt"`
-	RuntimeSec     float64       `json:"runtimeSec"`
-	Status         string        `json:"status"`
-	ErrorDe        string        `json:"errorDe,omitempty"`
-	Crashed        bool          `json:"crashed"`
-	Panic          string        `json:"panic,omitempty"`
-	PagesScanned   int           `json:"pagesScanned"`
+	Format       string    `json:"format"` // "fieldtest-result"
+	Version      int       `json:"version"`
+	Shop         Shop      `json:"shop"`
+	Date         string    `json:"date"` // YYYY-MM-DD
+	StartedAt    time.Time `json:"startedAt"`
+	RuntimeSec   float64   `json:"runtimeSec"`
+	Status       string    `json:"status"`
+	ErrorDe      string    `json:"errorDe,omitempty"`
+	Crashed      bool      `json:"crashed"`
+	Panic        string    `json:"panic,omitempty"`
+	PagesScanned int       `json:"pagesScanned"`
+	// C-5 "measure first": A5 keyboard probe time per probed page, in crawl order
+	ProbeSec       []float64     `json:"probeSec"`
 	DetectedSystem string        `json:"detectedSystem,omitempty"`
 	IsShop         bool          `json:"isShop"`
 	NotesDe        []string      `json:"notesDe,omitempty"`
@@ -122,7 +125,7 @@ func Scan(ctx context.Context, r *worker.Runner, shop Shop, validate func(contex
 	now func() time.Time) (res Result, sc scan.Scan) {
 	start := now()
 	res = Result{Format: "fieldtest-result", Version: 1, Shop: shop, Date: start.Format("2006-01-02"), StartedAt: start,
-		Rules: []RuleOutcome{}, Findings: []FindingRef{}}
+		Rules: []RuleOutcome{}, Findings: []FindingRef{}, ProbeSec: []float64{}}
 	defer func() { res.RuntimeSec = now().Sub(start).Seconds() }()
 
 	if err := validate(ctx, shop.URL); err != nil {
@@ -147,7 +150,9 @@ func Scan(ctx context.Context, r *worker.Runner, shop Shop, validate func(contex
 				res.Crashed, res.Panic = true, fmt.Sprint(p)
 			}
 		}()
-		r.Run(ctx, worker.Job{ScanID: id})
+		rr := *r // observe the crawled pages without changing the shared runner
+		rr.Source = probeTimer{src: r.Source, out: &res.ProbeSec}
+		rr.Run(ctx, worker.Job{ScanID: id})
 	}()
 	sc, _ = r.Store.Get(id)
 	fill(&res, sc)
@@ -168,4 +173,20 @@ func fill(res *Result, sc scan.Scan) {
 		res.Findings = append(res.Findings, FindingRef{ID: f.ID, Rule: f.RuleID, Sub: f.Sub, URL: f.URL,
 			Selector: f.Selector, Snippet: f.Snippet})
 	}
+}
+
+// probeTimer records the keyboard probe time of every crawled page (C-5).
+type probeTimer struct {
+	src worker.PageSource
+	out *[]float64
+}
+
+func (p probeTimer) Pages(ctx context.Context, startURL string, kb crawler.KeyboardOptions, progress func(int, int)) (worker.Crawled, error) {
+	c, err := p.src.Pages(ctx, startURL, kb, progress)
+	for _, pg := range c.Pages {
+		if pg.Keyboard != nil {
+			*p.out = append(*p.out, pg.Keyboard.Duration.Seconds())
+		}
+	}
+	return c, err
 }

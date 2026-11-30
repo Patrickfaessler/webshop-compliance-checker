@@ -37,7 +37,7 @@ redirects (`RequestedURL`), so rules can match a link to the page it led to.
 - Test shop: add a test product, fill test data, advance to the last step, record the order button label, **stop before submit**.
 - Third-party shop: never fill or submit forms; if the cart/checkout needs input, rule R6 is `not_assessable`.
 
-## Parallel probes per page (C-5, idea 2026-11-28)
+## Parallel probes per page (C-5, idea 2026-11-28; postponed after measurement)
 
 Expensive per-page probes (A5 keyboard today, later form probes) run one after another in the crawl tab. With "alle Seiten"
 (A5-8) that is up to 50 × 30 s. Idea: run them **in parallel tabs**, one page per tab.
@@ -57,6 +57,19 @@ Expensive per-page probes (A5 keyboard today, later form probes) run one after a
   submit (principle 5). Error-message checks that need input run only in the test shops.
 - Measure first: time per probe page on the test shops and 5 real shops (T-4) before and after; adopt only if the
   "alle Seiten" scan gets clearly faster without changing results.
+- **Measurement 2026-11-28 (test shops, local, `TestMeasureProbes` with `MEASURE_PROBES=1`):**
+
+  | Shop | Pages | Sample (5 probed) | All pages | Extra probe time per page |
+  | --- | --- | --- | --- | --- |
+  | teehaus | 12 | 12.7 s | 13.0 s | ~0.05 s |
+  | radwerk | 11 | 15.8 s | 20.6 s | ~0.8 s |
+  | seifen | 12 | 12.8 s | 13.2 s | ~0.05 s |
+
+  Loading and settling a page costs ~1.2 s (700 ms settle + 500 ms host interval), more than a probe on every test shop.
+  C-5a reloads each page in its probe tab, so parallel probes would make these scans **slower** and send more requests to
+  the shop. **Decision: not adopted for now.** The field test records the probe time per page (`probeSec`, metrics line
+  "Keyboard probes (C-5)", `rules.KeyboardReport.Duration`); revisit when real shops show probes clearly longer than a
+  page load (e.g. mean > 3 s or probe share > 40 % of the runtime in "alle Seiten" mode).
 
 ## Arbitrary sites (C-6, 2026-11-28)
 

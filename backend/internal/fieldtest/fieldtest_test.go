@@ -165,3 +165,24 @@ func TestMetrics(t *testing.T) {
 		t.Errorf("markdown:\n%s", md)
 	}
 }
+
+// Spec: C-5 "measure first", T-4d — probe times of the crawled pages land in the result and the metrics.
+func TestProbeTimes(t *testing.T) {
+	src := source{pages: []rules.Page{
+		{URL: "https://s.example/", HTML: `<html lang="de"></html>`, Keyboard: &rules.KeyboardReport{Duration: 2 * time.Second}},
+		{URL: "https://s.example/b", HTML: `<html lang="de"></html>`},
+		{URL: "https://s.example/c", HTML: `<html lang="de"></html>`, Keyboard: &rules.KeyboardReport{Duration: 4 * time.Second}},
+	}}
+	res, _ := Scan(context.Background(), runner(src), Shop{URL: "https://s.example/"}, allow, time.Now)
+	if len(res.ProbeSec) != 2 || res.ProbeSec[0] != 2 || res.ProbeSec[1] != 4 {
+		t.Fatalf("probeSec = %v", res.ProbeSec)
+	}
+	res.RuntimeSec = 12
+	_, sm := Metrics([]Pair{{Result: res}})
+	if sm.ProbedPages != 2 || sm.MeanProbeSec != 3 || sm.MaxProbeSec != 4 || sm.ProbeShare != 0.5 {
+		t.Errorf("scan metrics = %+v", sm)
+	}
+	if md := Markdown(nil, sm); !strings.Contains(md, "Keyboard probes (C-5): 2 pages, mean 3.0 s, max 4.0 s, 50 %") {
+		t.Errorf("markdown: %s", md)
+	}
+}

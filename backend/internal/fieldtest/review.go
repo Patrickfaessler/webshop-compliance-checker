@@ -101,6 +101,11 @@ type ScanMetric struct {
 	Scans, Done, Incomplete, Blocked, Failed, Crashed int
 	MedianRuntimeSec                                  float64
 	MeanPages                                         float64
+	// C-5: keyboard probes
+	ProbedPages  int
+	MeanProbeSec float64
+	MaxProbeSec  float64
+	ProbeShare   float64 // probe time / total runtime over all scans
 }
 
 // Metrics aggregates results and reviews.
@@ -115,6 +120,7 @@ func Metrics(pairs []Pair) ([]RuleMetric, ScanMetric) {
 	var sm ScanMetric
 	var runtimes []float64
 	pages := 0
+	var probeSum, totalRun float64
 	for _, p := range pairs {
 		r := p.Result
 		sm.Scans++
@@ -132,6 +138,12 @@ func Metrics(pairs []Pair) ([]RuleMetric, ScanMetric) {
 		}
 		runtimes = append(runtimes, r.RuntimeSec)
 		pages += r.PagesScanned
+		totalRun += r.RuntimeSec
+		for _, d := range r.ProbeSec {
+			sm.ProbedPages++
+			probeSum += d
+			sm.MaxProbeSec = math.Max(sm.MaxProbeSec, d)
+		}
 		for _, o := range r.Rules {
 			m := get(o.ID)
 			m.Scans++
@@ -179,6 +191,12 @@ func Metrics(pairs []Pair) ([]RuleMetric, ScanMetric) {
 		}
 		sm.MeanPages = float64(pages) / float64(sm.Scans)
 	}
+	if sm.ProbedPages > 0 {
+		sm.MeanProbeSec = probeSum / float64(sm.ProbedPages)
+	}
+	if totalRun > 0 {
+		sm.ProbeShare = probeSum / totalRun
+	}
 	var out []RuleMetric
 	for _, m := range byRule {
 		out = append(out, *m)
@@ -200,6 +218,8 @@ func Markdown(rules []RuleMetric, sm ScanMetric) string {
 	fmt.Fprintf(&b, "## Field test: scans\n\n| Scans | done | incomplete | blocked | failed | crashed | median runtime | mean pages |\n|---|---|---|---|---|---|---|---|\n")
 	fmt.Fprintf(&b, "| %d | %d | %d (%s) | %d (%s) | %d | %d | %.0f s | %.1f |\n\n", sm.Scans, sm.Done, sm.Incomplete,
 		pct(sm.Incomplete, sm.Scans), sm.Blocked, pct(sm.Blocked, sm.Scans), sm.Failed, sm.Crashed, sm.MedianRuntimeSec, sm.MeanPages)
+	fmt.Fprintf(&b, "Keyboard probes (C-5): %d pages, mean %.1f s, max %.1f s, %d %% of the total runtime.\n\n",
+		sm.ProbedPages, sm.MeanProbeSec, sm.MaxProbeSec, int(math.Round(100*sm.ProbeShare)))
 	b.WriteString("## Field test: rules\n\n| Rule | scans | not assessable | decided without AI | findings | reviewed | precision | missed (checked) |\n|---|---|---|---|---|---|---|---|\n")
 	for _, m := range rules {
 		prec := "–"
