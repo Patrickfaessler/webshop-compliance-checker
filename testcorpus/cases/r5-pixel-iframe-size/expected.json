@@ -1,0 +1,1 @@
+{ "spec": ["R5-3"], "kind": "clean", "source": "fieldtest-1 W6 (0x0 tracking iframe is no embedded legal text)", "expect": { "R5": "passed" }, "noteNotContains": { "R5": "eingebettet" } }

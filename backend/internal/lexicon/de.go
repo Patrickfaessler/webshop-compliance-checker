@@ -13,7 +13,11 @@ var de = List{
 		{"Verantwortlicher", []string{"verantwortlicher", "verantwortliche stelle", "verantwortlich"}},
 		{"Zwecke und Rechtsgrundlage", []string{"rechtsgrundlage", "zweck", "art. 6"}},
 		{"Empfänger", []string{"empfänger", "weitergabe", "auftragsverarbeiter"}},
-		{"Speicherdauer", []string{"speicherdauer", "dauer der speicherung", "löschung", "gespeichert"}},
+		// W6: only words that name a period; "Löschung" alone is usually the right to erasure
+		{"Speicherdauer", []string{"speicherdauer", "dauer der speicherung", "speicherfrist", "löschfrist", "aufbewahrungsfrist",
+			"aufbewahrungsdauer", "aufbewahrungspflicht", "gelöscht, sobald", "gelöscht, wenn", "gelöscht, nachdem",
+			"werden gelöscht", "gelöscht werden", "löschen wir", "gespeichert, bis", "gespeichert, solange",
+			"so lange gespeichert", "solange gespeichert", "nach ablauf"}},
 		{"Rechte der betroffenen Personen", []string{"ihre rechte", "auskunft", "berichtigung", "widerspruch", "datenübertragbarkeit", "betroffenenrechte"}},
 		{"Beschwerderecht bei der Aufsichtsbehörde", []string{"beschwerde", "aufsichtsbehörde", "datenschutzbehörde"}},
 	},

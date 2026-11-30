@@ -109,3 +109,19 @@ func imgBySrc(doc *html.Node, snippet string) *html.Node {
 	}
 	return hits[0]
 }
+
+// onlyContentFix is the fix for empty-alt-only-content: the image is the link's or button's only content, so its alt
+// text has to say where the link goes or what the button does.
+func onlyContentFix(control, img *html.Node, snippet string) *rules.Fix {
+	text, alt := "Das Bild ist der einzige Inhalt des Links. Beschreibe im Alternativtext, wohin der Link führt.", "Ziel des Links"
+	if !domutil.IsElement(control, "a") {
+		text, alt = "Das Bild ist der einzige Inhalt der Schaltfläche. Beschreibe im Alternativtext, was sie tut.", "Funktion der Schaltfläche"
+	}
+	if name := productName(img); name != "" {
+		alt = name
+	}
+	return fixes.FromTemplate(rules.FixTemplate{
+		TextDe: text, Code: `alt="{{alt}}"`, After: fixes.SetAttr(snippet, "alt", "{{alt}}"),
+		Params: []rules.FixParam{{Name: "alt", Kind: "text", LabelDe: "Alternativtext", Value: alt, Check: "alt"}},
+	}, "Beschreibung bitte anpassen.", nil)
+}

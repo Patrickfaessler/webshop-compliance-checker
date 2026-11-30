@@ -52,7 +52,7 @@ type Result struct {
 // priorityWords make a link important for the legal rules (C-2): they are visited first.
 var priorityWords = []string{
 	"impressum", "imprint", "legal", "datenschutz", "privacy", "agb", "terms", "widerruf", "withdraw",
-	"checkout", "kasse", "cart", "warenkorb", "kontakt", "contact",
+	"checkout", "kasse", "cart", "warenkorb", "basket", "panier", "winkelwagen", "carrello", "koszyk", "kontakt", "contact",
 }
 
 // priority is 0 for a link whose URL or anchor text (lowercase) contains a priority word, else 1.

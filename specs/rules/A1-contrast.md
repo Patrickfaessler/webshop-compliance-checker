@@ -12,7 +12,14 @@ Rendered DOM with computed styles.
 1. Run axe-core rule `color-contrast` (version pinned in repo).
 2. Violation if ratio < 4.5:1 (normal text) or < 3:1 (large text: ≥ 24 px, or ≥ 18.66 px bold).
 3. axe "incomplete" results (background image, overlap) → element-level `not_assessable`, not a violation.
-4. Pseudo-element backgrounds (A1-6, W7 D4, decided 2026-11-30, not yet implemented). For each `color-contrast` node
+4. The crawler waits for running finite CSS/Web animations to end (max 1.5 s) before axe runs, so a fading-in cookie
+   banner is measured at full opacity (C-8a, fieldtest-1 W4).
+5. `not_assessable` while axe ran always carries a German note (never silent, fieldtest-1 W4), by priority:
+   a cookie/consent layer covered the page (`Page.Overlay`) → overlay note; an incomplete node with axe `messageKey`
+   `pseudoContent` (an ancestor's `::before`/`::after` draws a background; axe then gives up on every text above it)
+   → pseudo-element note; otherwise a generic "bitte selbst prüfen" note. Without any axe result the crawl note explains
+   it and A1 adds none.
+6. Pseudo-element backgrounds (A1-6, W7 D4, decided 2026-11-30, not yet implemented). For each `color-contrast` node
    that axe reports `incomplete` with `messageKey` `pseudoContent`, the crawler computes the boxes of the
    `::before`/`::after` pseudo-elements of the node's ancestors from their computed styles (`position`, insets,
    `width`/`height`; only `transform: none`). When no such box with a non-transparent background intersects the node's

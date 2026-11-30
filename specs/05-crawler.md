@@ -13,11 +13,25 @@ Read "Playwright" in this file as "headless Chromium via chromedp".
 | Domain | exact host of the start URL plus its `www` variant; no other subdomains |
 | Link depth | 3 from start page |
 | Duplicates | a directory and its index file (`/x/`, `/x/index.html`, `index.htm`, `index.php`) are one page |
-| Page load timeout | 15 s load + wait for network idle (max 2 s) |
+| Page load timeout | 15 s load, then settle (C-1a, max 2 s) |
 | Total scan time | 5 min, then report is marked `incomplete` |
 | Total scan time, mode „alle Seiten“ (A5) | 10 min (the user chose the keyboard probe on every page, `rules/A5-keyboard.md`) |
 | Parallel tabs per scan | 4 (`CRAWL_PARALLEL`, default 2, C-7b) |
 | Politeness | obey `robots.txt` (a disallowed page is skipped and listed), max 2 requests/s per host, own User-Agent with contact URL |
+
+## Settle after load (C-1a)
+
+Client-rendered shops (React, Vue, Shopify themes) add content after the load event. A page is read (DOM, links, axe,
+keyboard probe) only when it has settled:
+
+- at least 0.7 s after the load event (cookie banners often appear on a timer), at most 2 s;
+- settled = no network request in flight for 0.5 s **and** no DOM change for 0.5 s **and** no visible loading
+  indicator: `[aria-busy="true"]`, `role=progressbar`, or a `role=status` / `.loading` / `.spinner` / `.skeleton`
+  element whose text says it is loading (`wird geladen`, `lädt`, `loading`), or any visible text whose whole content
+  is a loading phrase (`Wird geladen …`, `Bitte warten`, `Loading…`; W5, 2026-11-30);
+- reaching 2 s is not an error: the page is read as it is then (pages that never stop changing, e.g. tickers).
+
+The capture for the visual report uses the same rule, so screenshots show what the rules saw. Code: `crawler/settle.go`.
 
 ## Viewport (C-9, W7 D1, decided 2026-11-30, not yet implemented)
 
@@ -32,7 +46,11 @@ option.
 1. Start page.
 2. Links found by role: legal notice, privacy, terms, withdrawal (footer first, then any page).
 3. Up to 5 category pages and 10 product pages (found by shop-system selectors, then by structured data `Product`).
-4. Cart page.
+4. Cart page (link words also `basket`, `panier`, `winkelwagen`, `carrello`, `koszyk`; W6).
+   Many shops disallow cart and checkout in `robots.txt` (8 of 15 reviewed shops in fieldtest-1); the crawler obeys
+   it and the report says so: `Warenkorb und Kasse wurden nicht geprüft: Die robots.txt des Shops verbietet Bots den
+   Zugriff. Formulare dort (z. B. Adresse, Zahlung) bitte selbst prüfen.` (W6). Whether a user-requested check may
+   load these pages anyway is an open question.
 5. Checkout: **only in our own test shop**. For other shops, checkout is read only if reachable without input (C-3).
 
 ## Legal links (C-2 addition, 2026-11-21)
@@ -160,6 +178,27 @@ measurement or acceptance named in it before it is built.
   *Implemented 2026-11-28:* `fetch.AcceptLanguage` sent by the fetcher and every browser tab; `worker/locale.go` adds
   the note when the start page's first path segment changes to a locale (`/en-eu/`) or `<html lang>` differs from the
   language of a country domain (`.de/.at/.ch` → de, `.fr` → fr, …).
+
+## Rendered visibility (C-8, 2026-11-30, from fieldtest-1 W1)
+
+The rules judge the captured HTML, which also holds content the visitor never sees: `<template>` content, closed
+`<dialog>`s and modals, elements hidden by stylesheet classes (`class="hidden"`), fallback content of `<video>`.
+In the field test this made up most A4 false alarms (e.g. 174 empty headings from one off-canvas `<template>`).
+
+- After the settle wait and **before** the DOM is read and axe runs, the crawler marks every image, svg, form field,
+  button, link, heading, `[role]` element, iframe and media element that the browser does not render
+  (`checkVisibility()` with `visibility:hidden`, plus fallback content of `<video>`/`<audio>`/`<object>`) with
+  `data-wcc-hidden="1"`. The mark is never shown: snippets drop it.
+- axe nodes on a marked element are dropped by every axe-based rule.
+- `domutil.Hidden` (all DOM rules) also treats `<template>` content as hidden; `domutil.NotRendered` adds the mark,
+  closed `<dialog>` and media fallback (also without a browser). A2 and A4 judge only rendered elements. A3 keeps
+  judging fields that are merely hidden, because filter boxes and dialogs open on a click and their fields need a
+  label then (a field test finding was a real defect of this kind).
+- Pages are judged in their initial state at the crawl viewport (see `open-questions.md`, viewport).
+
+- **C-8a Animations (2026-11-30, W4):** after the settle wait the crawler waits until every running animation with a
+  finite end has finished, at most 1.5 s; infinite animations (spinners, marquees) are ignored. Before C-8a a consent
+  banner fading in was measured half transparent and its text reported as low contrast.
 
 ## Our own bot (C-BOT, 2026-11-28)
 

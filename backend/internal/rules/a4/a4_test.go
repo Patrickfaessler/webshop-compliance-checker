@@ -62,6 +62,10 @@ func TestCheck(t *testing.T) {
 		{"A4", "hidden headings are ignored", `<h1>A</h1><h4 hidden>x</h4><h2>B</h2>`, rules.Passed, nil},
 		{"A4", "aria-hidden subtree is ignored", `<h1>A</h1><div aria-hidden="true"><h5>x</h5></div>`, rules.Passed, nil},
 		{"A4", "inline display:none is ignored", `<h1>A</h1><h3 style="display: none">x</h3>`, rules.Passed, nil},
+		{"A4-5", "visible h1 with aria-hidden", `<h1 aria-hidden="true">Jacke</h1><h2>B</h2>`, rules.Failed, []string{"h1-aria-hidden"}},
+		{"A4-5", "h1 inside aria-hidden wrapper", `<div aria-hidden="true"><h1>Jacke</h1></div>`, rules.Failed, []string{"h1-aria-hidden"}},
+		{"A4-5", "aria-hidden h1 plus a real one", `<h1 aria-hidden="true">Logo</h1><h1>Jacke</h1>`, rules.Passed, nil},
+		{"A4-5", "h1 hidden from all users stays no-h1", `<h1 aria-hidden="true" style="display:none">x</h1>`, rules.Failed, []string{"no-h1"}},
 		{"A4", "several problems at once", `<h2>A</h2><h4></h4>`, rules.Failed, []string{"skipped-level", "empty", "no-h1"}},
 	}
 	for _, tt := range tests {
@@ -93,5 +97,14 @@ func TestNoPagesNotAssessable(t *testing.T) {
 	res, _ := New().Check(context.Background(), rules.Input{})
 	if res.State != rules.NotAssessable {
 		t.Fatalf("state = %s", res.State)
+	}
+}
+
+// Spec: A4-5 — the aria-hidden h1 finding points at the heading and its fix removes aria-hidden.
+func TestAriaHiddenH1Finding(t *testing.T) {
+	res := run(t, `<main><h1 class="page-title" aria-hidden="true">Jacke</h1></main>`)
+	f := res.Findings[0]
+	if f.Snippet != `<h1 class="page-title" aria-hidden="true">` || f.Fix == nil || f.Fix.After != `<h1 class="page-title">` {
+		t.Fatalf("%+v %+v", f, f.Fix)
 	}
 }

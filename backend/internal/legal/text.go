@@ -42,11 +42,37 @@ func ContentText(p rules.Page) string {
 func Embedded(p rules.Page) bool {
 	found := false
 	walkContent(domutil.Parse(p.HTML), false, func(n *html.Node) {
-		if domutil.IsElement(n, "iframe") {
+		if domutil.IsElement(n, "iframe") && !pixelFrame(n) {
 			found = true
 		}
 	})
 	return found
+}
+
+// pixelFrame: an iframe that cannot hold the legal text, e.g. a tracking sandbox (Shopify web pixels): not rendered
+// (W1 mark, inline display:none, hidden, template) or at most 1 px wide or high by attribute or inline style (W6).
+func pixelFrame(n *html.Node) bool {
+	if domutil.NotRendered(n) {
+		return true
+	}
+	tiny := func(v string) bool {
+		v = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(v), "px"))
+		return v == "0" || v == "1"
+	}
+	for _, a := range []string{"width", "height"} {
+		if v, ok := domutil.Attr(n, a); ok && tiny(v) {
+			return true
+		}
+	}
+	if st, ok := domutil.Attr(n, "style"); ok {
+		for _, decl := range strings.Split(strings.ToLower(st), ";") {
+			k, v, _ := strings.Cut(decl, ":")
+			if k = strings.TrimSpace(k); (k == "width" || k == "height") && tiny(v) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // FullText is the whole visible text of the page, whitespace collapsed.

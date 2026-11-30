@@ -99,6 +99,28 @@ func TestRunSiteNotes(t *testing.T) {
 	}
 }
 
+// Spec: C-1, W6 (fieldtest-1) — cart/checkout disallowed by robots.txt is named in the notes; other skipped pages not.
+func TestRunRobotsCartNote(t *testing.T) {
+	for _, c := range []struct {
+		skipped []string
+		want    bool
+	}{
+		{[]string{"https://shop.example/de/checkout/cart/"}, true},
+		{[]string{"https://shop.example/panier"}, true},
+		{[]string{"https://shop.example/mein-konto/"}, false},
+		{nil, false},
+	} {
+		var released []string
+		r, st := newRunner(fakeSource{pages: []rules.Page{page(`<html lang="de"><body><h1>Shop</h1></body></html>`)}, skipped: c.skipped}, &released)
+		seed(t, st, "accessibility")
+		r.Run(context.Background(), Job{ScanID: "s1"})
+		s, _ := st.Get("s1")
+		if got := hasNote(s, "Warenkorb und Kasse wurden nicht geprüft"); got != c.want {
+			t.Errorf("%v: note = %v, want %v (%v)", c.skipped, got, c.want, s.NotesDe)
+		}
+	}
+}
+
 func hasNote(s scan.Scan, sub string) bool {
 	for _, n := range s.NotesDe {
 		if strings.Contains(n, sub) {

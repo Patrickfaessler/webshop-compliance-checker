@@ -77,7 +77,7 @@ Online-Shops müssen zeigen, wer sie betreiben und wie man sie erreicht: Name, A
 - R1-8: name without a legal form → not failed.
 - R1-9: legal link present but page not loaded → not_assessable.
 - R1-10: e-mail only in the legal page's footer counts.
-- R1-11: Impressum embedded in an iframe → not_assessable.
+- R1-11: Impressum embedded in an iframe → not_assessable. Tracking iframes (not rendered or ≤ 1 px) do not count (W6).
 - R1-12: IDN domain and `(@)` / `at … dot` spellings are found; a reversed address or Cloudflare protection → not_assessable.
 - R1-13: a link `href="#"` / `javascript:` named Impressum (modal) → not_assessable; a page "Rechtliches" holding the Impressum is evaluated.
 - R1-F: every finding carries a fix (origin template, non-empty German text).

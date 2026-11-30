@@ -206,3 +206,67 @@ func TestPhaseTiming(t *testing.T) {
 		t.Errorf("markdown: %s", md)
 	}
 }
+
+// Spec: T-4f — the replay matches findings by rule, URL and selector and counts false alarms gone, real defects
+// kept or lost, new findings and the agreement with the reviewer's own verdict.
+func TestCompare(t *testing.T) {
+	shop := Shop{URL: "https://www.shop-a.example/"}
+	base := Result{Shop: shop, Date: "2026-11-28",
+		Rules: []RuleOutcome{{ID: "A4", State: "failed"}, {ID: "A5", State: "failed"}},
+		Findings: []FindingRef{
+			{Rule: "A4", URL: "https://www.shop-a.example/k/", Selector: "template h5"},
+			{Rule: "A4", URL: "https://www.shop-a.example/", Selector: "html"},
+			{Rule: "A5", URL: "https://www.shop-a.example/", Selector: "footer a"},
+		}}
+	rv := &Review{Reviewer: "r", Date: "2026-11-30", Findings: []FindingReview{
+		{Rule: "A4", URL: "https://www.shop-a.example/k/", Selector: "template h5", Verdict: "fp"},
+		{Rule: "A4", URL: "https://www.shop-a.example/", Selector: "html", Verdict: "tp"},
+		{Rule: "A5", URL: "https://www.shop-a.example/", Selector: "footer a", Verdict: "fp"},
+	}}
+	other := Result{Shop: Shop{URL: "https://b.example/"}, Date: "2026-11-28"} // not reviewed: ignored
+	older := Result{Shop: shop, Date: "2026-12-01", Findings: base.Findings}
+	cur := Result{Shop: shop, Date: "2026-12-02",
+		Rules: []RuleOutcome{{ID: "A4", State: "failed"}, {ID: "A5", State: "passed"}},
+		Findings: []FindingRef{
+			{Rule: "A4", URL: "https://www.shop-a.example/#top", Selector: "html"}, // same page, fragment ignored
+			{Rule: "A4", URL: "https://www.shop-a.example/neu", Selector: "h3"},
+		}}
+	manual := map[string]Manual{"shop-a-example": {Rules: map[string]ManualRule{"A4": {State: "failed"}, "A5": {State: "passed"}}}}
+	c := Compare([]Pair{{Result: base, Review: rv}, {Result: other}}, []Result{older, cur}, manual)
+	if c.Shops != 1 || c.Missing != 0 || len(c.Rules) != 2 {
+		t.Fatalf("comparison = %+v", c)
+	}
+	a4, a5 := c.Rules[0], c.Rules[1]
+	if a4.FPGone != 1 || a4.TPKept != 1 || a4.TPLost != 0 || a4.New != 1 || a4.AgreeBefore != 1 || a4.AgreeAfter != 1 {
+		t.Errorf("A4 = %+v", a4)
+	}
+	if a5.FPGone != 1 || a5.FPStill != 0 || a5.Compared != 1 || a5.AgreeBefore != 0 || a5.AgreeAfter != 1 {
+		t.Errorf("A5 = %+v", a5)
+	}
+	md := CompareMarkdown(c)
+	if strings.Contains(md, "shop-a") || !strings.Contains(md, "| A5 | 1 | 0 | 0 | 0 | 0 | 0/1 → 1/1 |") {
+		t.Errorf("markdown:\n%s", md)
+	}
+	if c := Compare([]Pair{{Result: base, Review: rv}}, nil, nil); c.Missing != 1 || c.Shops != 0 {
+		t.Errorf("missing shop: %+v", c)
+	}
+}
+
+// Spec: T-4f — manual verdict files: only "done" files of the fieldtest-manual format count.
+func TestLoadManual(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a.manual.json", `{"format":"fieldtest-manual","slug":"a","status":"done","rules":{"A1":{"state":"failed","evidence":"x"}}}`)
+	write("b.manual.json", `{"format":"fieldtest-manual","slug":"b","status":"blocked","rules":{}}`)
+	m, err := LoadManual(dir)
+	if err != nil || len(m) != 1 || m["a"].Rules["A1"].State != "failed" {
+		t.Fatalf("manual = %+v, err %v", m, err)
+	}
+	if m, err := LoadManual(filepath.Join(dir, "none")); err != nil || len(m) != 0 {
+		t.Errorf("missing dir: %+v, %v", m, err)
+	}
+}
