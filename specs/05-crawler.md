@@ -36,6 +36,53 @@ redirects (`RequestedURL`), so rules can match a link to the page it led to.
 - Test shop: add a test product, fill test data, advance to the last step, record the order button label, **stop before submit**.
 - Third-party shop: never fill or submit forms; if the cart/checkout needs input, rule R6 is `not_assessable`.
 
+## Parallel probes per page (C-5, idea 2026-11-28)
+
+Expensive per-page probes (A5 keyboard today, later form probes) run one after another in the crawl tab. With "alle Seiten"
+(A5-8) that is up to 50 × 30 s. Idea: run them **in parallel tabs**, one page per tab.
+
+- **C-5a** After the crawl, probes run from a pool of `PROBE_PARALLEL` tabs (default 2, max 4 = C-1 tab limit) in the same
+  browser. Each tab reloads its page (browser cache allowed), so probes do not share focus or DOM state.
+- **C-5b** Politeness is kept: all tabs share one per-host limiter (2 requests/s, C-1); the probe phase still counts
+  towards the total scan time.
+- **C-5c Focus.** Real key events only reach a focused page. Each probe tab enables focus emulation
+  (`Emulation.setFocusEmulationEnabled`) so Tab events work in background tabs; a test proves the same A5 result with 1 and
+  with 4 tabs on the test shops.
+- **C-5d Deterministic output.** Results are sorted by page order of the crawl, never by finish time; the Tab limit (A5-8)
+  stays per page. Report and score must not depend on `PROBE_PARALLEL`.
+- **C-5e Resources.** Each tab costs memory (~100–300 MB); the pool shrinks to 1 when the host has < 2 GB free.
+  Tests use fake clocks/budgets, not real timeouts (cf. the timing-dependent probe tests noted in PR #10).
+- **C-5f Form probes** (future) may only focus fields and read attributes/states on third-party shops; never type or
+  submit (principle 5). Error-message checks that need input run only in the test shops.
+- Measure first: time per probe page on the test shops and 5 real shops (T-4) before and after; adopt only if the
+  "alle Seiten" scan gets clearly faster without changing results.
+
+## Arbitrary sites (C-6, 2026-11-28)
+
+Any public URL can be scanned, not only WooCommerce. The crawler must fail **honestly**, never with a false result:
+
+- **C-6a Bot protection** (Cloudflare/Akamai challenge page, CAPTCHA, HTTP 403/429 on the start page): scan ends as
+  `blocked` with "Die Seite lässt automatische Prüfungen nicht zu"; no rule results. We never try to bypass it.
+- **C-6b Consent wall / overlay** covering the page: pages are still checked; A-rules on elements hidden behind the
+  overlay are reported only if axe sees them; the report notes "Cookie-Banner überdeckt die Seite".
+- **C-6c Single-page apps:** wait for network idle (C-1); a page whose body text is < 200 characters after load is marked
+  "leer nach Laden" and its R-rules are `not_assessable`.
+- **C-6d Not a shop** (no cart/product signals on any page): R5–R7 are `not_applicable` with "kein Shop erkannt"; A-rules,
+  R1, R2 and I1 still run.
+- **C-6e Redirect to another host** on the start page: follow once if it is the `www` variant or the same registrable
+  domain (scan that host), else stop with a German message naming the target.
+- **C-6f Shop system detection** (WooCommerce, Shopify, Shopware, Magento, JTL, Wix, …) by signatures, recorded in the
+  scan and report (used by C-2, FX-3, T-4).
+
+## Our own bot (C-BOT, 2026-11-28)
+
+- Product token `ComplianceCheckerBot`; User-Agent with a contact URL (the "contact URL to be added" placeholder in
+  `fetch.UserAgent` must be replaced before the field test, T-4).
+- robots.txt: we use our own group if present, else `*` (RFC 9309). Groups for AI bots (`GPTBot`, …) do not apply to us.
+  A start page disallowed for us → scan ends `blocked` ("robots.txt erlaubt keine Prüfung"), I1 still reports.
+- We are not mining for training: pages are processed for one report and dropped after 1 hour (ADR-6).
+- Open (see `open-questions.md`): should a TDM reservation (I1-3/I1-5) also switch off the Claude fallback for that site?
+
 ## Browser states for cookie checks (C-4)
 
 Each state uses a fresh browser profile with empty storage and no cache.

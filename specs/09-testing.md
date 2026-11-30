@@ -31,6 +31,23 @@ GitHub Pages so anyone can scan them through the real app (no SSRF exception), a
 - Automated: `backend/internal/e2e` serves `testshops/site` locally, crawls each shop in the browser and compares the
   rule states with `expected.json` (skipped without a browser).
 
+## Field test on real shops (T-4, 2026-11-28)
+
+Systematic scans of arbitrary real shops show how the rules behave outside our own test data (C-6).
+
+- **T-4a Shop list** of ≥ 30 public shops, spread over shop systems (WooCommerce, Shopify, Shopware, Magento, JTL, other),
+  languages (de, en, at least 2 more EU languages) and size. The list (URL, system, language, date added) lives **outside
+  the public repo** (`fieldtest/` is git-ignored); results name no shop in the repo, issues or slides.
+- **T-4b Runner** `backend/cmd/fieldtest`: scans the list one shop at a time through the normal pipeline (SSRF, robots.txt,
+  C-BOT User-Agent with contact URL), max 1 scan per shop per day, writes the JSON report per shop to `fieldtest/out/`.
+- **T-4c Manual review** per shop and rule: each reported finding marked true/false positive, each reviewed rule checked
+  for missed defects (sample). Reviewer and date recorded in the review file.
+- **T-4d Metrics** per rule on real shops: precision, share `not_assessable`, share decided without Claude (D-7), plus
+  per scan: runtime, pages visited, `blocked`/`incomplete` share, crashes. Shown next to the corpus metrics (T-2).
+- **T-4e Feedback loop:** every false alarm or crash becomes a minimal, anonymised `testcorpus/` case (invented names and
+  text) before the fix, so it stays fixed.
+- The earlier plan "10 shops in the Salzburg region compared with a manual review" is part of T-4.
+
 ## Metrics per rule (T-2)
 
 | Metric | Definition | MVP target |
@@ -50,7 +67,7 @@ GitHub Pages so anyone can scan them through the real app (no SSRF exception), a
 - SSRF tests: table of internal addresses, redirect chains, DNS-rebinding stub.
 - Fix check: apply the template fix to the planted case, re-run the rule, expect `passed`.
 - Self-scan in CI: the built Flutter app is scanned with A1–A6 (N7).
-- Field test: 10 real shops in the Salzburg region compared with a manual review; willingness-to-pay survey is separate from functional testing.
+- Field test: see T-4; willingness-to-pay survey is separate from functional testing.
 
 ## CI gates
 
