@@ -16,7 +16,7 @@ Read "Playwright" in this file as "headless Chromium via chromedp".
 | Page load timeout | 15 s load + wait for network idle (max 2 s) |
 | Total scan time | 5 min, then report is marked `incomplete` |
 | Total scan time, mode „alle Seiten“ (A5) | 10 min (the user chose the keyboard probe on every page, `rules/A5-keyboard.md`) |
-| Parallel tabs per scan | 4 |
+| Parallel tabs per scan | 4 (implemented: 1; see C-7b) |
 | Politeness | obey `robots.txt` (a disallowed page is skipped and listed), max 2 requests/s per host, own User-Agent with contact URL |
 
 ## Page selection (C-2)
@@ -90,6 +90,41 @@ Any public URL can be scanned, not only WooCommerce. The crawler must fail **hon
   domain (scan that host), else stop with a German message naming the target.
 - **C-6f Shop system detection** (WooCommerce, Shopify, Shopware, Magento, JTL, Wix, …) by signatures, recorded in the
   scan and report (used by C-2, FX-3, T-4).
+
+## Findings from the first field test run (C-7, 2026-11-28)
+
+First T-4 run (from vps1, a data centre outside DE/AT): the first two shops, both large Shopify shops, hit the 5-minute
+limit (`incomplete`) after 25 and 48 pages (~6–12 s per page; test shops ~1 s). One shop redirected the scanner to its
+English EU version, and both crawls contained the same page twice. These items follow from that; each needs the
+measurement or acceptance named in it before it is built.
+
+- **C-7a Phase timing.** The crawler records per page: load until network idle, settle wait, DOM/links/signals, axe-core,
+  keyboard probe (ms each). Not shown to users; the field test stores them (T-4d) so the next change targets the slowest
+  phase instead of guessing.
+- **C-7b Parallel page tabs** (uses the C-1 limit of 4 tabs). After the start page (decided alone: C-6a, C-6e, C-BOT),
+  pages are loaded by a pool of `CRAWL_PARALLEL` tabs (default 2, max 4). Unlike C-5 nothing is loaded twice.
+  - Politeness unchanged: one per-host limiter spaces **navigation starts** ≥ 500 ms apart (2 pages/s, C-1); robots.txt,
+    SSRF, challenge handling and `MaxPages` as before. Fewer tabs when the host has < 2 GB free (as C-5e).
+  - Deterministic output: the page list is ordered by discovery (priority, depth, discovery index), not by finish time;
+    a page that finishes after `MaxPages` was reached is dropped. Findings, score and report must not depend on
+    `CRAWL_PARALLEL`.
+  - Acceptance: identical rule results on the test shops with 1, 2 and 4 tabs; in the field test the share of
+    `incomplete` scans drops clearly (target: ≥ 80 % of shops with ≤ 50 pages finish within 5 min, N11). If C-7a shows
+    the time is spent in CPU-bound axe runs on the server, measure CPU saturation before raising the default.
+- **C-7c Duplicate pages.** Seen: `/pages/kontakt` and `/pages/kontakt?livechat`; `/en/pages/imprint` and
+  `/en-eu/pages/imprint`. Rules for the visited set (in addition to C-1 "Duplicates"):
+  - a page that declares `<link rel="canonical">` on the same site is keyed by its canonical URL; a page whose canonical
+    URL was already crawled is dropped (not counted, no findings);
+  - query parameters are ignored in the key unless they select content: the allowlist is `page`, `p`, `id`, `product`,
+    `variant`; links with `q` (search results) are not followed; tracking and UI parameters (`utm_*`, `ref`, `sort`,
+    `livechat`, …) are dropped before queueing;
+  - locale variants: when the start page lists `hreflang` alternates, only links under the start page's own locale
+    prefix are followed (`/en-eu/…` not `/en/…`).
+- **C-7d Region and language.** Shops redirect by IP and `Accept-Language`. The scanner sends
+  `Accept-Language: de-DE,de;q=0.9,en;q=0.5` by default (later: language chosen in the form). When the start page lands on
+  another locale or language than the start URL implies (redirect to `/en-eu/`, `<html lang>` not matching the URL's
+  country domain), the report adds the note "Der Shop hat uns auf die Version … weitergeleitet. Kundinnen und Kunden in
+  Ihrem Land sehen möglicherweise eine andere Version." No country spoofing (no proxies to fake a location).
 
 ## Our own bot (C-BOT, 2026-11-28)
 

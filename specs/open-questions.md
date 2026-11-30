@@ -15,6 +15,12 @@
 - [ ] **C-BOT:** if a site reserves TDM (I1-3/I1-5), do we also switch off the Claude fallback for that site? Proposal: yes, those rules become `not_assessable` ("KI-Auswertung wegen Nutzungsvorbehalt nicht verwendet").
 - [ ] **T-4:** who keeps the private shop list, and may results be shown anonymised in the final presentation?
 - [ ] **FX-1c:** is a visual "Nachher" preview worth the extra capture time, or code diff only for the MVP?
+- [ ] **A5 on real shops (field test 2026-11-28):** `unreachable` was reported for the buttons of a Shopify consent
+  banner and for app-store images in a footer. False alarm (banner hidden or removed after load, images inside links
+  that are reachable) or real? Decide after the T-4c review; if false, A5 skips elements inside a C-6b overlay and
+  checks the link around an image instead of the image.
+- [ ] **C-7d:** which language and region do we scan by default when the form has no choice: `de-DE`, or the language
+  of the start URL's country domain?
 
 ## Name ideas (brainstorm)
 
