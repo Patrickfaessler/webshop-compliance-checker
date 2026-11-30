@@ -69,3 +69,10 @@ func TestA1NotAssessableNote(t *testing.T) {
 		t.Errorf("no axe: %s %q", res.State, res.NoteDe)
 	}
 }
+
+// Spec: A1 Explanation (W7 D9) — logotypes are exempt (WCAG 1.4.3); the explanation says so.
+func TestExplanationLogotypes(t *testing.T) {
+	if e := New().Meta().ExplanationDe; !strings.HasSuffix(e, " Logos und Markennamen sind von der Regel ausgenommen.") {
+		t.Errorf("explanation = %q", e)
+	}
+}

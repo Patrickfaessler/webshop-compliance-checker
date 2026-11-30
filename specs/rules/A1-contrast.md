@@ -41,7 +41,7 @@ URL, selector, snippet, measured ratio, foreground/background colours.
 ## Explanation (German)
 Text und Hintergrund sind zu ähnlich in der Farbe. Menschen mit Sehschwäche können den Text schlecht lesen. Logos und Markennamen sind von der Regel ausgenommen.
 
-(The last sentence: W7 D9, 2026-11-30. WCAG 1.4.3 exempts logotypes; they are not detected.)
+(The last sentence: W7 D9, implemented 2026-11-30, `TestExplanationLogotypes`. WCAG 1.4.3 exempts logotypes; they are not detected.)
 
 ## Fix templates
 - Default: text `Ändere die Textfarbe von {{fg}} auf {{suggestedFg}} (Kontrast {{ratio}}:1).`, code `color: {{suggestedFg}};`. `suggestedFg` is the nearest colour (same hue and saturation, lightness changed) reaching the required ratio (`expectedContrastRatio`, default 4.5:1), computed algorithmically; `ratio` is the suggestion's own ratio with a German decimal comma and one decimal (e.g. `4,6`).

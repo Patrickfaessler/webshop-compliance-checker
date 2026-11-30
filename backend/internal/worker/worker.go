@@ -216,9 +216,11 @@ func (r *Runner) fail(id string, at time.Time, msgDe string) {
 	})
 }
 
+const noteNotEU = "Der Shop richtet sich nicht erkennbar an Kunden in der EU. Die Rechtsregeln folgen EU-Recht."
+
 const noteEmptyStart = "Die Startseite war nach dem Laden fast leer (z. B. eine App, die ohne Interaktion nichts anzeigt). Rechtliche Angaben bitte manuell prüfen."
 
-// siteNotes are the German hints about the crawl shown at the top of the report (C-6b, C-6c, C-6a, C-6d, C-6e).
+// siteNotes are the German hints about the crawl shown at the top of the report (C-6b, C-6c, C-6a, C-6d, C-6e, C-6g).
 func siteNotes(got Crawled, site rules.Site) []string {
 	var notes []string
 	if got.Host != "" {
@@ -250,6 +252,9 @@ func siteNotes(got Crawled, site rules.Site) []string {
 	}
 	if got.Challenged > 0 {
 		notes = append(notes, fmt.Sprintf("%d %s zeigten eine Bot-Schutz-Seite und wurden nicht geprüft.", got.Challenged, pagesDe(got.Challenged)))
+	}
+	if !shopsys.EUTargeted(got.Pages) { // C-6g (W7 D9): only a hint, ADR-2
+		notes = append(notes, noteNotEU)
 	}
 	if !site.IsShop {
 		notes = append(notes, "Auf den geprüften Seiten wurde kein Shop erkannt (kein Warenkorb, keine Produktdaten). Shop-Pflichten wurden daher nicht geprüft.")

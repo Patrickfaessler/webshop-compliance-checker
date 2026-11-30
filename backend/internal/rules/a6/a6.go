@@ -41,7 +41,7 @@ func (Rule) Meta() rules.Meta {
 // Check implements rules.Rule. Fully deterministic (decided_by: structural).
 func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 	res := rules.Result{DecidedBy: rules.DecidedStructural}
-
+	helpers := helperDocuments(in.Pages)
 	checked := 0
 	for _, p := range in.Pages {
 		htmlEl, ok := findHTMLElement(p.HTML)
@@ -51,12 +51,17 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 		checked++
 		lang, _ := attr(htmlEl, "lang")
 		if !valid(lang) {
-			res.Findings = append(res.Findings, rules.Finding{
+			f := rules.Finding{
 				PageURL:  p.URL,
 				Selector: "html",
 				Snippet:  openingTag(htmlEl),
 				Fix:      langFix(htmlEl, openingTag(htmlEl)),
-			})
+			}
+			if helpers[pageKey(p.URL)] { // W7 D9: the owner must find the popup file
+				f.Sub = "helper-document"
+				f.Fix.NoteDe = strings.TrimSpace(noteHelper + " " + f.Fix.NoteDe)
+			}
+			res.Findings = append(res.Findings, f)
 		}
 	}
 

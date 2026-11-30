@@ -28,9 +28,13 @@ Rendered DOM of each crawled page.
 ## Finding
 URL, selector `html`, snippet = opening `<html …>` tag.
 
-Helper documents (W7 D9, decided 2026-11-30, not yet implemented): HTML documents opened only inside a lightbox or
-popup (a link with `data-lightbox` or similar, or only an `<iframe>` source) are judged like pages, because visitors
-read them. The finding names them `Hilfsdokument (in einem Popup geöffnet)` so the owner can find the file.
+Helper documents (W7 D9, implemented 2026-11-30): HTML documents opened only inside a lightbox or popup are judged
+like pages, because visitors read them. A crawled page counts as a helper document when the crawled pages reference
+it only from popup links (`data-lightbox`, `data-fancybox`, `data-featherlight`, `data-lity`, `data-glightbox`,
+`data-modal`, `data-toggle="lightbox|modal"`, a `rel`/`class` containing lightbox, fancybox, colorbox, magnific,
+glightbox, popup, modal, lity, venobox or prettyPhoto) or as an `<iframe>` source, never from a plain link. Its
+finding gets sub-rule `helper-document` and the fix note starts with `Hilfsdokument (in einem Popup geöffnet): Auch
+diese Datei braucht ein lang-Attribut.` so the owner can find the file (A6-5).
 
 ## Explanation (German)
 Die Seite sagt nicht, in welcher Sprache sie geschrieben ist. Screenreader wissen dann nicht, wie sie den Text aussprechen sollen.
@@ -43,6 +47,8 @@ Die Seite sagt nicht, in welcher Sprache sie geschrieben ist. Screenreader wisse
 - A6-2: `<html>` without lang fails with selector `html`.
 - A6-3: `lang=""` and `lang="deutsch"` fail.
 - A6-4: `lang="de-AT"` passes.
+- A6-5 (W7 D9): a page linked only with `data-lightbox` (or only as an iframe) and without `lang` fails with sub-rule
+  `helper-document` and the helper note; the same page also linked plainly gets the plain finding (`TestHelperDocument`).
 - A6-F: every finding carries a fix (origin `template`, non-empty German text); page values in the code are HTML-escaped.
 - Corpus cases: `testcorpus/cases/a6-has-lang`, `a6-missing-lang` (more to add).
 

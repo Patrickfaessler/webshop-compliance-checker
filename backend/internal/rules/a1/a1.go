@@ -19,7 +19,7 @@ func (Rule) Meta() rules.Meta {
 	return rules.Meta{
 		ID: "A1", Name: "Text contrast", NameDe: "Textkontrast", Area: "accessibility", Severity: rules.Warning,
 		SummaryDe:     "Text und Hintergrund haben zu wenig Kontrast.",
-		ExplanationDe: "Text und Hintergrund sind zu ähnlich in der Farbe. Menschen mit Sehschwäche können den Text schlecht lesen.",
+		ExplanationDe: "Text und Hintergrund sind zu ähnlich in der Farbe. Menschen mit Sehschwäche können den Text schlecht lesen. Logos und Markennamen sind von der Regel ausgenommen.",
 	}
 }
 

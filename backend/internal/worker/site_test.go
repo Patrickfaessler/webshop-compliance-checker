@@ -129,3 +129,24 @@ func hasNote(s scan.Scan, sub string) bool {
 	}
 	return false
 }
+
+// Spec: C-6g (W7 D9) — a site with no EU language, currency or shipping gets a note; the rule states stay.
+func TestRunNonEUNote(t *testing.T) {
+	const note = "Der Shop richtet sich nicht erkennbar an Kunden in der EU. Die Rechtsregeln folgen EU-Recht."
+	for _, c := range []struct {
+		html string
+		want bool
+	}{
+		{`<html lang="en-US"><body><h1>Shop</h1><p>Price $19.99</p></body></html>`, true},
+		{`<html lang="de"><body><h1>Shop</h1><p>Preis 19,99 €</p></body></html>`, false},
+	} {
+		var released []string
+		r, st := newRunner(fakeSource{pages: []rules.Page{page(c.html)}}, &released)
+		seed(t, st, "accessibility")
+		r.Run(context.Background(), Job{ScanID: "s1"})
+		s, _ := st.Get("s1")
+		if got := hasNote(s, note); got != c.want {
+			t.Errorf("%s: note = %v, want %v (%v)", c.html, got, c.want, s.NotesDe)
+		}
+	}
+}
