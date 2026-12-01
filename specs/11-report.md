@@ -60,8 +60,10 @@ printed from the same HTML (ADR-7). It builds on the JSON report (`internal/repo
   Findings are numbered 1…n across the whole report. The number badge sits left of its frame, top-aligned with it
   (never above the image). When the frame starts in the left 12 % of the image (screenshot or crop; 12 % leaves room for
   a 3-digit badge down to about 300 px display width) the badge sits inside the frame's top-left corner instead, so it
-  is never cut off. If such a frame is smaller than the badge (narrower than 40 or lower than 24 CSS px), the badge sits
-  just below the frame, so it does not hide the flagged element.
+  is never cut off. All sizes are judged **on screen** at the smallest display width we design for (300 px for the
+  image), because the image is shown scaled down while the badge is not: if such a frame is smaller than the badge on
+  screen (narrower than 40 or lower than 24 px), the badge sits just below the frame when there is room inside the image,
+  else just above it, else inside the corner (better than a cut-off number).
 - **RP-8 Linking without script.** A frame links to its card (`#f-<n>`) and the card links back to the frame
   (`#m-<n>`); the target is highlighted with CSS `:target`.
 - **RP-9 Accessible report (N7).** Real headings in order, contrast ≥ 4.5:1, every frame has a text label

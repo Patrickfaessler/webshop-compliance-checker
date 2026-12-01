@@ -129,23 +129,29 @@ func TestMarkPosition(t *testing.T) {
 	}
 }
 
-// Spec: RP-7 — the number badge is never cut off: inside the frame near the left edge, below small frames there.
+// Spec: RP-7 — the number badge is never cut off and judged on screen (300 px display width): inside a frame near
+// the left edge that is badge-sized on screen, else below it, else above it, else inside.
 func TestMarkBadgePlacement(t *testing.T) {
 	cases := []struct {
 		name string
 		b    Box
-		w    float64
+		w, h float64
 		want string
 	}{
-		{"away from the edge", Box{X: 200, Y: 50, Width: 100, Height: 30}, 1280, ""},
-		{"at the left edge", Box{X: 32, Y: 0, Width: 1000, Height: 30}, 1064, "in"},
-		{"9 % from the edge (cut off on a narrow screen)", Box{X: 115, Y: 50, Width: 300, Height: 30}, 1280, "in"},
-		{"small frame at the edge", Box{X: 20, Y: 50, Width: 13, Height: 13}, 1280, "below"},
-		{"flat frame at the edge", Box{X: 0, Y: 50, Width: 300, Height: 16}, 1280, "below"},
-		{"unknown image width", Box{X: 0, Y: 0, Width: 100, Height: 30}, 0, ""},
+		{"away from the edge", Box{X: 200, Y: 50, Width: 100, Height: 30}, 1280, 800, ""},
+		{"large frame at the edge", Box{X: 0, Y: 50, Width: 400, Height: 120}, 1280, 800, "in"},
+		{"wide but flat on screen", Box{X: 32, Y: 0, Width: 1000, Height: 30}, 1064, 800, "below"},
+		{"9 % from the edge, small on screen", Box{X: 115, Y: 50, Width: 300, Height: 30}, 1280, 800, "below"},
+		// review #10: a 60x28 button passes a CSS-px check but is ~14x7 px on a 300 px wide display
+		{"button at the edge", Box{X: 10, Y: 50, Width: 60, Height: 28}, 1280, 800, "below"},
+		{"small frame at the edge", Box{X: 20, Y: 50, Width: 13, Height: 13}, 1280, 800, "below"},
+		// review #10: no room below inside the image
+		{"small frame at the bottom", Box{X: 20, Y: 780, Width: 13, Height: 13}, 1280, 800, "above"},
+		{"no room below or above", Box{X: 0, Y: 2, Width: 20, Height: 20}, 300, 40, "in"},
+		{"unknown image width", Box{X: 0, Y: 0, Width: 100, Height: 30}, 0, 800, ""},
 	}
 	for _, c := range cases {
-		if got := markIn(c.b, c.w, 800).Badge; got != c.want {
+		if got := markIn(c.b, c.w, c.h).Badge; got != c.want {
 			t.Errorf("%s: badge = %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -163,6 +169,8 @@ func TestCropBadgePlacement(t *testing.T) {
 		{"wide element", Box{X: 100, Y: 300, Width: 1100, Height: 40}, "in"},
 		{"small element in the middle", Box{X: 600, Y: 300, Width: 13, Height: 13}, ""},
 		{"small element at the page edge", Box{X: 20, Y: 300, Width: 13, Height: 13}, "below"},
+		// review #10: the crop is clamped to the screenshot, so there is no room below a frame at the page bottom
+		{"small element at the page bottom", Box{X: 20, Y: 780, Width: 13, Height: 13}, "above"},
 	}
 	for _, c := range cases {
 		_, m, ok := crop(img, c.b, 1280)
@@ -186,9 +194,15 @@ func TestHTMLBadgeAttribute(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := string(b)
-	// finding 3 sits at the top-left corner (0,0, 200x30): its frame and its crop frame get the badge inside
-	if n := strings.Count(h, `data-badge="in"`); n < 2 {
-		t.Errorf(`data-badge="in" found %d times, want frame and crop of finding 3`, n)
+	// finding 3 sits at the top-left corner (0,0, 200x30): on the 1280 px screenshot it is small on screen (badge below),
+	// in its crop it is large enough (badge inside)
+	if !strings.Contains(h, `id="m-3" href="#f-3" data-badge="below"`) {
+		t.Error(`frame of finding 3: want data-badge="below"`)
+	}
+	card := h[strings.Index(h, `id="f-3"`):]
+	card = card[:strings.Index(card, "</li>")]
+	if !strings.Contains(card, `class="cropmark" data-badge="in"`) {
+		t.Error(`crop of finding 3: want data-badge="in"`)
 	}
 }
 
