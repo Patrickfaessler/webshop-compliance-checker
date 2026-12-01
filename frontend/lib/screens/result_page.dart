@@ -73,7 +73,8 @@ class _ResultPageState extends State<ResultPage> {
         _findings = f ?? _findings;
         _error = null;
       });
-      if (s.isFinished) {
+      // AI-4c: the result is shown at once; keep polling while the AI hints are still being made
+      if (s.isFinished && s.ai?.status != 'running') {
         _timer?.cancel();
       } else {
         _timer ??= Timer.periodic(widget.pollInterval, (_) => _load());
@@ -541,6 +542,10 @@ class AiBlock extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.bold)),
           const Text(
               'Die KI ändert keine Ergebnisse und nicht die Punktzahl.'),
+          if (report.status == 'running') ...[
+            const SizedBox(height: 8),
+            const LinearProgressIndicator(),
+          ],
           if (report.noteDe != null && report.noteDe!.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(report.noteDe!),

@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"compliancechecker/internal/llm"
 	"compliancechecker/internal/rules"
@@ -85,6 +86,9 @@ func TestCollectPicksItemsWithText(t *testing.T) {
 		if it.Image == nil || it.PageURL != "https://shop.example/" || it.Selector == "" {
 			t.Errorf("AI-A2 item %q lacks image, page or selector: %+v", it.Text, it)
 		}
+		if !strings.HasPrefix(it.Snippet, "<img ") || !strings.Contains(it.Snippet, `src="/`) { // AI-5c: RP-3a match
+			t.Errorf("AI-A2 item %q snippet = %q, want the opening img tag", it.Text, it.Snippet)
+		}
 	}
 
 	a3 := byCheck(items, CheckA3)
@@ -128,7 +132,7 @@ func TestCollectWithoutLegalPages(t *testing.T) {
 	rep := Run(context.Background(), in, &llm.Fake{Reply: answerAll(VerdictOK)}, Options{Images: anyImage})
 	for _, check := range []string{CheckR1, CheckR2, CheckR5} {
 		st := status(rep, check)
-		if st == nil || st.SkippedDe == "" || st.Sent != 0 {
+		if st == nil || st.SkippedDe == "" || st.Checked != 0 {
 			t.Errorf("%s status = %+v, want skipped with a German reason", check, st)
 		}
 	}
@@ -156,7 +160,7 @@ func TestCollectCap(t *testing.T) {
 	}
 
 	rep := Run(context.Background(), in, &llm.Fake{Reply: answerAll(VerdictOK)}, Options{Images: anyImage})
-	if st := status(rep, CheckA2); st == nil || st.Sent != 20 || st.Beyond != 10 {
+	if st := status(rep, CheckA2); st == nil || st.Checked != 20 || st.Beyond != 10 {
 		t.Errorf("AI-A2 status = %+v, want 20 sent, 10 beyond", st)
 	}
 }
@@ -178,7 +182,7 @@ func TestNoImageNotChecked(t *testing.T) {
 	f := &llm.Fake{Reply: answerAll(VerdictOK)}
 	rep := Run(context.Background(), shop(), f, Options{Images: func(string, string) []byte { return nil }})
 	st := status(rep, CheckA2)
-	if st == nil || st.Sent != 0 || st.NotChecked != 2 {
+	if st == nil || st.Checked != 0 || st.NotChecked != 2 {
 		t.Errorf("AI-A2 status = %+v, want 0 sent, 2 not checked", st)
 	}
 	for _, c := range f.Calls {
@@ -199,6 +203,9 @@ type answer struct {
 }
 
 func reply(as ...answer) string {
+	if as == nil {
+		as = []answer{} // {"hints":[]}
+	}
 	b, _ := json.Marshal(map[string]any{"hints": as})
 	return string(b)
 }
@@ -286,7 +293,7 @@ func TestHintNeedsQuote(t *testing.T) {
 		h.PageURL != "https://shop.example/" || h.Selector == "" || h.Model != "claude-test" || h.PromptVersion != "ai-a2/v1" {
 		t.Errorf("hint = %+v", h)
 	}
-	if st := status(rep, CheckA2); st == nil || st.Unquoted != 1 || st.Sent != 2 {
+	if st := status(rep, CheckA2); st == nil || st.Unquoted != 1 || st.Checked != 2 {
 		t.Errorf("AI-A2 status = %+v, want 2 sent, 1 unquoted", st)
 	}
 }
@@ -356,7 +363,7 @@ func TestBudgetUsedUp(t *testing.T) {
 	}
 	notRun := 0
 	for _, st := range rep.Checks {
-		if st.Sent == 0 && st.SkippedDe == NoteBudget {
+		if st.Checked == 0 && st.SkippedDe == NoteBudget {
 			notRun++
 		}
 	}
@@ -456,5 +463,127 @@ func TestReasonCut(t *testing.T) {
 	hs := hintsOf(rep, CheckA3)
 	if len(hs) != 1 || len([]rune(hs[0].ReasonDe)) > 200 {
 		t.Errorf("AI-A3 reason not cut to 200 chars: %+v", hs)
+	}
+}
+
+// Spec: AI-A7 input (visible text around the control: nearest heading and the parent's text, ≤ 200 chars)
+func TestA7Around(t *testing.T) {
+	in := rules.Input{Pages: []rules.Page{{URL: "https://shop.example/", HTML: `<html><body><section><h2>Kaffeemühlen</h2>
+<p>Unsere Mühlen mahlen fein. ` + strings.Repeat("Sehr fein. ", 40) + `<a href="/m">Mehr</a></p></section></body></html>`}}}
+	items, _ := Collect(in, nil)
+	a7 := byCheck(items, CheckA7)
+	if len(a7) != 1 {
+		t.Fatalf("AI-A7 items = %+v", a7)
+	}
+	around := a7[0].Context["around"]
+	if !strings.Contains(around, "Kaffeemühlen") || !strings.Contains(around, "Unsere Mühlen") || len([]rune(around)) > 200 {
+		t.Errorf("around = %q (%d chars)", around, len([]rune(around)))
+	}
+}
+
+// Spec: AI-1d — checks follow the picked areas; order R1, R2, R5, A3, A7, A2.
+func TestAreasAndOrder(t *testing.T) {
+	f := &llm.Fake{Reply: answerAll(VerdictOK)}
+	rep := Run(context.Background(), shop(), f, Options{Images: anyImage, Areas: []string{"accessibility", "legal"}})
+	var got []string
+	for _, c := range f.Calls {
+		got = append(got, c.PromptVersion)
+	}
+	want := []string{"ai-r1/v1", "ai-r2/v1", "ai-r5/v1", "ai-a3/v1", "ai-a7/v1", "ai-a2/v1"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("call order = %v, want %v", got, want)
+	}
+	if len(rep.Checks) != 6 {
+		t.Errorf("checks = %d, want 6", len(rep.Checks))
+	}
+
+	f = &llm.Fake{Reply: answerAll(VerdictOK)}
+	rep = Run(context.Background(), shop(), f, Options{Images: anyImage, Areas: []string{"legal"}})
+	for _, c := range f.Calls {
+		if !strings.HasPrefix(c.PromptVersion, "ai-r") {
+			t.Errorf("legal-only scan sent %s", c.PromptVersion)
+		}
+	}
+	for _, st := range rep.Checks {
+		if !strings.HasPrefix(st.Check, "AI-R") {
+			t.Errorf("legal-only scan lists %s", st.Check)
+		}
+	}
+
+	f = &llm.Fake{Reply: answerAll(VerdictOK)}
+	Run(context.Background(), shop(), f, Options{Images: anyImage, Areas: []string{"accessibility"}})
+	for _, c := range f.Calls {
+		if strings.HasPrefix(c.PromptVersion, "ai-r") {
+			t.Errorf("accessibility-only scan sent legal text (%s)", c.PromptVersion)
+		}
+	}
+}
+
+// Spec: AI-2e — items the answer does not cover are not "geprüft".
+func TestUnansweredNotChecked(t *testing.T) {
+	f := &llm.Fake{Reply: func(req llm.Request) (string, error) {
+		if req.PromptVersion == "ai-a2/v1" {
+			it := sentItems(t, req)[0]
+			return reply(answer{Item: it.ID, Verdict: VerdictOK, Quote: it.Text, ReasonDe: "Passt."},
+				answer{Item: "erfunden-9", Verdict: VerdictOK, Quote: "x"}), nil
+		}
+		if req.PromptVersion == "ai-a3/v1" {
+			return reply(), nil
+		}
+		return answerAll(VerdictOK)(req)
+	}}
+	rep := Run(context.Background(), shop(), f, Options{Images: anyImage})
+	if st := status(rep, CheckA2); st == nil || st.Checked != 1 || st.NotChecked != 1 {
+		t.Errorf("AI-A2 = %+v, want 1 checked, 1 not checked", st)
+	}
+	if st := status(rep, CheckA3); st == nil || st.Checked != 0 || st.NotChecked != 1 || st.Error {
+		t.Errorf("AI-A3 = %+v, want 0 checked, 1 not checked, no error", st)
+	}
+}
+
+// Spec: AI-4c, AI-6b — running out of time, also during a call, is "not checked", not an error.
+func TestTimeoutIsNotChecked(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	f := &llm.Fake{Reply: answerAll(VerdictOK), Hang: func(req llm.Request) bool { return req.PromptVersion == "ai-a3/v1" }}
+	rep := Run(ctx, shop(), f, Options{Images: anyImage})
+
+	if rep.Status != StatusDone {
+		t.Errorf("status = %q, want done", rep.Status)
+	}
+	for _, c := range []string{CheckR1, CheckR2, CheckR5} {
+		if st := status(rep, c); st == nil || st.Checked != 1 {
+			t.Errorf("%s = %+v, want checked before the timeout", c, st)
+		}
+	}
+	for c, n := range map[string]int{CheckA3: 1, CheckA7: len(byCheckIn(t, CheckA7)), CheckA2: 2} {
+		st := status(rep, c)
+		if st == nil || st.Error || st.Checked != 0 || st.NotChecked != n {
+			t.Errorf("%s = %+v, want %d not checked, no error", c, st, n)
+		}
+	}
+
+	// the only check that ran timed out: still not "fehlgeschlagen"
+	ctx2, cancel2 := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel2()
+	f = &llm.Fake{Reply: answerAll(VerdictOK), Hang: func(llm.Request) bool { return true }}
+	rep = Run(ctx2, shop(), f, Options{Images: anyImage, Areas: []string{"legal"}})
+	if rep.Status == StatusError {
+		t.Errorf("timeout reported as error: %+v", rep)
+	}
+}
+
+func byCheckIn(t *testing.T, check string) []Item {
+	t.Helper()
+	items, _ := Collect(shop(), anyImage)
+	return byCheck(items, check)
+}
+
+// Spec: AI-4e — unknown reservation: nothing is sent.
+func TestReservationUnknownNotSent(t *testing.T) {
+	f := &llm.Fake{Reply: answerAll(VerdictOK)}
+	rep := Run(context.Background(), shop(), f, Options{Images: anyImage, ReservationUnknown: true})
+	if len(f.Calls) != 0 || rep.Status != StatusSkipped || rep.NoteDe != NoteReservationUnknown {
+		t.Errorf("calls = %d, report = %+v, want no call and %q", len(f.Calls), rep, NoteReservationUnknown)
 	}
 }

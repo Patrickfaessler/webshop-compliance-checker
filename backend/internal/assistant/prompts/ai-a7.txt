@@ -1,3 +1,3 @@
-Aufgabe: Jedes Element ist ein Button oder Link mit seinem zugänglichen Namen ("text") und ggf. Linkziel. Sagt der Name, was passiert oder wohin er führt, auch wenn man ihn ohne Umgebung hört (Screenreader-Linkliste)?
-"mismatch": nichtssagend ("Hier klicken", "Mehr", "Link") oder passt nicht zum Ziel. "doubtful": nur im Zusammenhang verständlich.
+Aufgabe: Jedes Element ist ein Button oder Link mit seinem zugänglichen Namen ("text"), ggf. Linkziel ("href") und dem sichtbaren Text drumherum ("around": nächste Überschrift und Text des umgebenden Elements). Sagt der Name, was passiert oder wohin er führt, auch wenn man ihn ohne Umgebung hört (Screenreader-Linkliste)?
+"mismatch": nichtssagend ("Hier klicken", "Mehr", "Link") oder passt nicht zum Ziel. "doubtful": nur mit dem Text drumherum ("around") verständlich.
 suggestion_de: ein besserer Name, kurz, nur bei "doubtful" oder "mismatch".

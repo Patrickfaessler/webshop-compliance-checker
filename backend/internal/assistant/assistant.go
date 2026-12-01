@@ -21,6 +21,7 @@ const (
 
 // Report statuses.
 const (
+	StatusRunning = "running" // the scan is finished, the hints are still being made (AI-4c)
 	StatusDone    = "done"
 	StatusSkipped = "skipped"
 	StatusError   = "error"
@@ -40,6 +41,8 @@ type Item struct {
 	Check    string
 	PageURL  string
 	Selector string
+	Snippet  string            // opening tag of the element (A2), for the RP-3a match of the crop (AI-5c)
+	RawAlt   string            // the alt attribute as in the page (A2), matched exactly on the re-rendered page (AI-5c)
 	Text     string            // what is judged: alt text, label, accessible name, page text
 	Context  map[string]string // extra facts, e.g. "type", "name", "href", "title"
 	Image    []byte            // JPEG for AI-A2
@@ -64,9 +67,9 @@ type Hint struct {
 // CheckStatus is what happened to one check.
 type CheckStatus struct {
 	Check      string
-	Sent       int    // items sent to the model
+	Checked    int    // items with a usable answer: a hint or an answer dropped for its quote (AI-2e)
 	Beyond     int    // items over the cap, not sent (AI-1c)
-	NotChecked int    // items without what they need (e.g. no picture) or not answered in time (AI-4c)
+	NotChecked int    // no picture, no answer for the item (AI-2e) or out of time (AI-4c)
 	Unquoted   int    // answers dropped because their quote is not in the sent text (AI-2b)
 	SkippedDe  string // why the check did not run, e.g. no legal-notice page (AI-1a)
 	Error      bool   // invalid answer twice or call failed (AI-T5)
@@ -90,15 +93,20 @@ type Budget interface {
 
 // Options configure a run.
 type Options struct {
-	Images   ImageFunc
-	Budget   Budget // nil = unlimited
-	Reserved bool   // the site reserves text and data mining (I1 summary not "kein Vorbehalt"): send nothing (AI-4e)
+	Images             ImageFunc
+	Budget             Budget   // nil = unlimited
+	Areas              []string // the scan's areas (AI-1d); nil = all
+	Reserved           bool     // the site reserves text and data mining: send nothing (AI-4e)
+	ReservationUnknown bool     // I1 could not decide: send nothing either (AI-4e, unknown → do not send)
 }
 
 // German notes.
 const (
 	NoteNoKey    = "KI-Assistent ist auf diesem Server nicht eingerichtet."
 	NoteReserved = "KI-Auswertung wegen Nutzungsvorbehalt nicht verwendet."
-	NoteBudget   = "KI-Kontingent für heute aufgebraucht."
-	DisclaimerDe = "KI-Hinweis – kann falsch sein, bitte selbst prüfen."
+	// NoteReservationUnknown: I1 could not decide (AI-4e).
+	NoteReservationUnknown = "KI-Auswertung nicht verwendet, weil ein Nutzungsvorbehalt nicht ausgeschlossen werden konnte."
+	NoteRunning            = "KI-Hinweise werden erstellt …"
+	NoteBudget             = "KI-Kontingent für heute aufgebraucht."
+	DisclaimerDe           = "KI-Hinweis – kann falsch sein, bitte selbst prüfen."
 )

@@ -147,7 +147,7 @@ func applyAfter(findings []scan.Finding, idx []int, targets []crawler.Target, pl
 
 // Crops implements Cropper: one capture per page in one browser session, then each element cut out of the
 // screenshot and scaled down (AI-5c). Pages or elements that fail are left out.
-func (a CrawlAnnotator) Crops(ctx context.Context, pages []string, selectors map[string][]string) map[string][]byte {
+func (a CrawlAnnotator) Crops(ctx context.Context, pages []string, targets map[string][]crawler.Target) map[string][]byte {
 	out := map[string][]byte{}
 	if len(pages) == 0 {
 		return out
@@ -166,12 +166,12 @@ func (a CrawlAnnotator) Crops(ctx context.Context, pages []string, selectors map
 		if ctx.Err() != nil {
 			break
 		}
-		sels := selectors[u]
-		targets := make([]crawler.Target, len(sels))
-		for i, s := range sels {
-			targets[i] = crawler.Target{Selector: s}
+		tg := targets[u]
+		sels := make([]string, len(tg))
+		for i, t := range tg {
+			sels[i] = t.Selector
 		}
-		c, err := sess.Capture(ctx, u, targets, timeout)
+		c, err := sess.Capture(ctx, u, tg, timeout) // RP-3a: a mismatch is not placed as PosElement
 		if err != nil {
 			log.Printf("crops: %v", err)
 			continue

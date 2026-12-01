@@ -4,6 +4,7 @@ package pgstore
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -14,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"compliancechecker/internal/assistant"
 	"compliancechecker/internal/rules"
 	"compliancechecker/internal/scan"
 	"compliancechecker/migrations"
@@ -98,7 +100,8 @@ func (s *Store) ctx() (context.Context, context.CancelFunc) {
 }
 
 const scanColumns = `id, host, target_key, start_url, areas, status, pages_done, pages_total, score, error_de,
-	previous_scan_id, created_at, finished_at, expires_at, keyboard_all_pages, keyboard_max_presses, keyboard_pages`
+	previous_scan_id, created_at, finished_at, expires_at, keyboard_all_pages, keyboard_max_presses, keyboard_pages,
+	ai_assistant, ai`
 
 // Create implements scan.Store.
 func (s *Store) Create(sc scan.Scan) error {
@@ -148,7 +151,7 @@ func (s *Store) Update(id string, fn func(*scan.Scan)) bool {
 
 	if _, err := tx.Exec(ctx, `UPDATE scans SET host=$2, target_key=$3, start_url=$4, areas=$5, status=$6, pages_done=$7,
 		pages_total=$8, score=$9, error_de=$10, previous_scan_id=$11, created_at=$12, finished_at=$13, expires_at=$14,
-		keyboard_all_pages=$15, keyboard_max_presses=$16, keyboard_pages=$17
+		keyboard_all_pages=$15, keyboard_max_presses=$16, keyboard_pages=$17, ai_assistant=$18, ai=$19
 		WHERE id=$1`, scanArgs(after)...); err != nil {
 		return false
 	}
@@ -204,13 +207,18 @@ func scanArgs(sc scan.Scan) []any {
 	if kbPages == nil {
 		kbPages = []string{}
 	}
+	var ai []byte // AI-3b: the hints as JSON, NULL when there are none
+	if sc.AI != nil {
+		ai, _ = json.Marshal(sc.AI)
+	}
 	return []any{sc.ID, sc.Host, sc.TargetKey, sc.StartURL, areas, string(sc.Status), sc.PagesDone, sc.PagesTotal, sc.Score,
-		sc.ErrorDe, sc.PreviousScanID, sc.CreatedAt, finished, sc.ExpiresAt, sc.KeyboardAllPages, sc.KeyboardMaxPresses, kbPages}
+		sc.ErrorDe, sc.PreviousScanID, sc.CreatedAt, finished, sc.ExpiresAt, sc.KeyboardAllPages, sc.KeyboardMaxPresses, kbPages,
+		sc.AIAssistant, ai}
 }
 
 func insertScan(ctx context.Context, tx pgx.Tx, sc scan.Scan) error {
 	_, err := tx.Exec(ctx, `INSERT INTO scans (`+scanColumns+`)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`, scanArgs(sc)...)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`, scanArgs(sc)...)
 	return err
 }
 
@@ -238,10 +246,12 @@ func loadScan(ctx context.Context, q querier, where string, args ...any) (scan.S
 		sc       scan.Scan
 		status   string
 		finished *time.Time
+		ai       []byte
 	)
 	err := q.QueryRow(ctx, `SELECT `+scanColumns+` FROM scans `+where, args...).Scan(
 		&sc.ID, &sc.Host, &sc.TargetKey, &sc.StartURL, &sc.Areas, &status, &sc.PagesDone, &sc.PagesTotal, &sc.Score, &sc.ErrorDe,
-		&sc.PreviousScanID, &sc.CreatedAt, &finished, &sc.ExpiresAt, &sc.KeyboardAllPages, &sc.KeyboardMaxPresses, &sc.KeyboardPages)
+		&sc.PreviousScanID, &sc.CreatedAt, &finished, &sc.ExpiresAt, &sc.KeyboardAllPages, &sc.KeyboardMaxPresses, &sc.KeyboardPages,
+		&sc.AIAssistant, &ai)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return scan.Scan{}, errNotFound
 	}
@@ -249,6 +259,12 @@ func loadScan(ctx context.Context, q querier, where string, args ...any) (scan.S
 		return scan.Scan{}, err
 	}
 	sc.Status = scan.Status(status)
+	if ai != nil {
+		sc.AI = &assistant.Report{}
+		if err := json.Unmarshal(ai, sc.AI); err != nil {
+			return scan.Scan{}, err
+		}
+	}
 	if finished != nil {
 		sc.FinishedAt = *finished
 	}

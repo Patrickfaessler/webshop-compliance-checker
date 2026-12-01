@@ -67,7 +67,7 @@ type AIHint struct {
 type AICheck struct {
 	Check       string `json:"check"`
 	CheckNameDe string `json:"checkNameDe"`
-	Sent        int    `json:"sent"`
+	Checked     int    `json:"checked"` // items with a usable answer (AI-2e)
 	Beyond      int    `json:"beyond"`
 	NotChecked  int    `json:"notChecked"`
 	Unquoted    int    `json:"unquoted"`
@@ -90,7 +90,7 @@ func ToAI(a *assistant.Report) *AIReport {
 	}
 	for _, c := range a.Checks {
 		out.Checks = append(out.Checks, AICheck{
-			Check: c.Check, CheckNameDe: assistant.CheckNameDe[c.Check], Sent: c.Sent, Beyond: c.Beyond,
+			Check: c.Check, CheckNameDe: assistant.CheckNameDe[c.Check], Checked: c.Checked, Beyond: c.Beyond,
 			NotChecked: c.NotChecked, Unquoted: c.Unquoted, SkippedDe: c.SkippedDe, Error: c.Error,
 		})
 	}

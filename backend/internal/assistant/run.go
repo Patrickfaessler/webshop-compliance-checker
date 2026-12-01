@@ -13,17 +13,35 @@ import (
 //go:embed prompts/*.txt
 var promptFS embed.FS
 
-// checks in run order, with the German reason when the base page is missing (AI-1a).
+// checks in run order (AI-1d: text checks first, the picture check last), with the German reason when the base
+// page is missing (AI-1a).
 var checks = []struct {
 	id, prompt, noPageDe string
 	legal                bool
 }{
-	{CheckA2, "ai-a2", "", false},
-	{CheckA3, "ai-a3", "", false},
-	{CheckA7, "ai-a7", "", false},
 	{CheckR1, "ai-r1", "Keine Impressumsseite gefunden.", true},
 	{CheckR2, "ai-r2", "Keine Datenschutzerklärung gefunden.", true},
 	{CheckR5, "ai-r5", "Keine AGB oder Widerrufsbelehrung gefunden.", true},
+	{CheckA3, "ai-a3", "", false},
+	{CheckA7, "ai-a7", "", false},
+	{CheckA2, "ai-a2", "", false},
+}
+
+// areaOn reports whether the area was picked (AI-1d); nil areas = all.
+func areaOn(areas []string, legal bool) bool {
+	if areas == nil {
+		return true
+	}
+	want := "accessibility"
+	if legal {
+		want = "legal"
+	}
+	for _, a := range areas {
+		if a == want {
+			return true
+		}
+	}
+	return false
 }
 
 // Schema is the JSON schema of every answer (AI-2, D-4).
@@ -43,12 +61,17 @@ func Run(ctx context.Context, in rules.Input, c llm.Client, opt Options) Report 
 		return Report{Status: StatusSkipped, NoteDe: NoteNoKey}
 	case opt.Reserved:
 		return Report{Status: StatusSkipped, NoteDe: NoteReserved}
+	case opt.ReservationUnknown:
+		return Report{Status: StatusSkipped, NoteDe: NoteReservationUnknown}
 	}
 	items, beyond := Collect(in, opt.Images)
 
 	var rep Report
 	ran, failed, budgetOut := 0, 0, false
 	for _, ch := range checks {
+		if !areaOn(opt.Areas, ch.legal) {
+			continue
+		}
 		st := CheckStatus{Check: ch.id, Beyond: beyond[ch.id]}
 		var send []Item
 		for _, it := range items {
@@ -70,20 +93,23 @@ func Run(ctx context.Context, in rules.Input, c llm.Client, opt Options) Report 
 		case ctx.Err() != nil: // AI-4c: out of time
 			st.NotChecked += len(send)
 		default:
-			hints, sent, unquoted, ok, out := ask(ctx, c, opt.Budget, ch.id, ch.prompt, send)
-			if out {
+			a := ask(ctx, c, opt.Budget, ch.id, ch.prompt, send)
+			switch {
+			case a.budgetOut:
 				budgetOut = true
 				st.SkippedDe = NoteBudget
-				break
-			}
-			ran++
-			st.Sent, st.Unquoted = sent, unquoted
-			if !ok {
+			case a.timeout: // AI-4c, AI-6b: out of time is not an error
+				st.NotChecked += len(send)
+			case !a.ok:
+				ran++
 				failed++
 				st.Error = true
-				break
+			default:
+				ran++
+				st.Checked, st.Unquoted = a.checked, a.unquoted
+				st.NotChecked += len(send) - a.checked // AI-2e
+				rep.Hints = append(rep.Hints, a.hints...)
 			}
-			rep.Hints = append(rep.Hints, hints...)
 		}
 		rep.Checks = append(rep.Checks, st)
 	}
@@ -117,40 +143,54 @@ type modelAnswer struct {
 	Missing      []string `json:"missing"`
 }
 
-// ask sends one check (AI-6a). Invalid JSON gets one retry (D-4). out = the daily budget stopped it before any answer.
-func ask(ctx context.Context, c llm.Client, b Budget, check, prompt string, send []Item) (hints []Hint, sent, unquoted int, ok, out bool) {
+// asked is the outcome of one check's call.
+type asked struct {
+	hints             []Hint
+	checked, unquoted int  // AI-2e: items with a usable answer; of those, dropped for their quote
+	ok                bool // a valid answer arrived
+	budgetOut         bool // the daily budget stopped it before any call (AI-4d)
+	timeout           bool // the AI time ran out before a valid answer (AI-4c)
+}
+
+// ask sends one check (AI-6a). Invalid JSON gets one retry (D-4).
+func ask(ctx context.Context, c llm.Client, b Budget, check, prompt string, send []Item) asked {
 	req := request(prompt, send)
 	var (
 		ans   []modelAnswer
 		model string
+		ok    bool
 	)
 	for attempt := 0; attempt < 2 && !ok; attempt++ {
+		if ctx.Err() != nil {
+			return asked{timeout: true}
+		}
 		if b != nil && !b.Take() {
 			if attempt == 0 {
-				return nil, 0, 0, false, true
+				return asked{budgetOut: true}
 			}
 			break
 		}
 		resp, err := c.Complete(ctx, req)
 		if err != nil {
 			if ctx.Err() != nil {
-				break
+				return asked{timeout: true}
 			}
 			continue
 		}
 		ans, ok = parse(resp.Text)
 		model = resp.Model
 	}
-	sent = len(send)
 	if !ok {
-		return nil, sent, 0, false, false
+		return asked{}
 	}
+	var hints []Hint
+	unquoted := 0
 
 	byID := map[string]Item{}
 	for _, it := range send {
 		byID[it.ID] = it
 	}
-	done := map[string]bool{}
+	done, dropped := map[string]bool{}, map[string]bool{}
 	for _, a := range ans {
 		it, known := byID[a.Item]
 		if !known || done[a.Item] || !validVerdict(a.Verdict) {
@@ -158,8 +198,15 @@ func ask(ctx context.Context, c llm.Client, b Budget, check, prompt string, send
 		}
 		q := collapse(a.Quote)
 		if q == "" || !strings.Contains(collapse(it.Text), q) { // AI-2b, D-5
-			unquoted++
+			if !dropped[a.Item] {
+				dropped[a.Item] = true
+				unquoted++
+			}
 			continue
+		}
+		if dropped[a.Item] {
+			delete(dropped, a.Item)
+			unquoted--
 		}
 		done[a.Item] = true
 		h := Hint{
@@ -176,7 +223,7 @@ func ask(ctx context.Context, c llm.Client, b Budget, check, prompt string, send
 		}
 		hints = append(hints, h)
 	}
-	return hints, sent, unquoted, true, false
+	return asked{hints: hints, checked: len(done) + unquoted, unquoted: unquoted, ok: true}
 }
 
 func validVerdict(v string) bool {

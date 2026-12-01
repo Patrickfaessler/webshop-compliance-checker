@@ -46,12 +46,12 @@ func Collect(in rules.Input, images ImageFunc) (items []Item, beyond map[string]
 			sel := domutil.Selector(n)
 			switch {
 			case domutil.IsElement(n, "img"):
-				alt, _ := domutil.Attr(n, "alt")
-				alt = collapse(alt)
+				raw, _ := domutil.Attr(n, "alt")
+				alt := collapse(raw)
 				if alt == "" || a2.FileNameAlt(alt) { // AI-1a, AI-1b
 					break
 				}
-				it := Item{Check: CheckA2, PageURL: p.URL, Selector: sel, Text: alt, Context: map[string]string{"title": title}}
+				it := Item{Check: CheckA2, PageURL: p.URL, Selector: sel, Snippet: openingTag(n), RawAlt: raw, Text: alt, Context: map[string]string{"title": title}}
 				if a := ancestor(n, "a"); a != nil {
 					if href, ok := domutil.Attr(a, "href"); ok {
 						it.Context["href"] = absolute(p.URL, href)
@@ -84,6 +84,9 @@ func Collect(in rules.Input, images ImageFunc) (items []Item, beyond map[string]
 				ctx := map[string]string{"element": n.Data}
 				if href, ok := domutil.Attr(n, "href"); ok && domutil.IsElement(n, "a") {
 					ctx["href"] = absolute(p.URL, href)
+				}
+				if a := around(n); a != "" {
+					ctx["around"] = a
 				}
 				a7s = append(a7s, Item{Check: CheckA7, PageURL: p.URL, Selector: sel, Text: name, Context: ctx})
 			}
@@ -256,4 +259,64 @@ func cut(s string, n int) string {
 		return s
 	}
 	return string(r[:n])
+}
+
+// maxAround is the length of the text around a control sent with AI-A7.
+const maxAround = 200
+
+// around is the visible text around a control (AI-A7 input): the nearest heading before it in its section, then the
+// text of its parent, at most maxAround characters. The control's own name is not repeated.
+func around(n *html.Node) string {
+	var parts []string
+	if h := nearestHeading(n); h != "" {
+		parts = append(parts, h)
+	}
+	if n.Parent != nil {
+		own := collapse(domutil.VisibleText(n))
+		t := collapse(domutil.VisibleText(n.Parent))
+		if own != "" {
+			t = collapse(strings.Replace(t, own, " ", 1))
+		}
+		if t != "" {
+			parts = append(parts, t)
+		}
+	}
+	return cut(strings.Join(parts, " – "), maxAround)
+}
+
+// nearestHeading walks up the ancestors and returns the last heading before n inside the first ancestor that has one.
+func nearestHeading(n *html.Node) string {
+	for p := n.Parent; p != nil; p = p.Parent {
+		var h string
+		reached := false
+		domutil.Walk(p, func(c *html.Node) bool {
+			if reached {
+				return false
+			}
+			if c == n {
+				reached = true
+				return false
+			}
+			if domutil.IsElement(c, "h1", "h2", "h3", "h4", "h5", "h6") {
+				h = collapse(domutil.VisibleText(c))
+				return false
+			}
+			return true
+		})
+		if h != "" {
+			return h
+		}
+	}
+	return ""
+}
+
+// openingTag renders the element's opening tag, e.g. <img src="/a.jpg" alt="Rote Mühle"> (AI-5c, RP-3a).
+func openingTag(n *html.Node) string {
+	var b strings.Builder
+	b.WriteString("<" + n.Data)
+	for _, a := range n.Attr {
+		b.WriteString(" " + a.Key + `="` + html.EscapeString(a.Val) + `"`)
+	}
+	b.WriteString(">")
+	return b.String()
 }

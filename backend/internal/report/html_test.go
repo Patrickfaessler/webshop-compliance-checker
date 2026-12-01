@@ -419,9 +419,9 @@ func aiScan(t *testing.T) scan.Scan {
 		{Check: assistant.CheckR1, PageURL: "https://shop.example/impressum", Verdict: assistant.VerdictDoubtful, Quote: "Muster GmbH",
 			ReasonDe: "Registernummer fehlt.", Missing: []string{"register", "erfunden"}},
 	}, Checks: []assistant.CheckStatus{
-		{Check: assistant.CheckA2, Sent: 20, Beyond: 10, Unquoted: 1},
+		{Check: assistant.CheckA2, Checked: 20, Beyond: 10, Unquoted: 1},
 		{Check: assistant.CheckA3},
-		{Check: assistant.CheckR1, Sent: 1},
+		{Check: assistant.CheckR1, Checked: 1},
 		{Check: assistant.CheckR2, SkippedDe: "Keine Datenschutzerklärung gefunden."},
 	}}
 	return sc

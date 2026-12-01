@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:compliance_checker/api/api_client.dart';
-import 'package:compliance_checker/screens/result_page.dart' show AiBlock;
+import 'package:compliance_checker/screens/result_page.dart'
+    show AiBlock, ResultPage;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -51,9 +52,9 @@ const _aiJson = {
     },
   ],
   'checks': [
-    {'check': 'AI-A2', 'checkNameDe': 'Bildtexte (zu A2)', 'sent': 20, 'beyond': 10},
+    {'check': 'AI-A2', 'checkNameDe': 'Bildtexte (zu A2)', 'checked': 20, 'beyond': 10},
     {'check': 'AI-A3', 'checkNameDe': 'Beschriftungen von Formularfeldern (zu A3)'},
-    {'check': 'AI-R1', 'checkNameDe': 'Impressum inhaltlich (zu R1)', 'sent': 1},
+    {'check': 'AI-R1', 'checkNameDe': 'Impressum inhaltlich (zu R1)', 'checked': 1},
   ],
 };
 
@@ -104,6 +105,7 @@ void main() {
     expect(api.createdAiAssistant, isTrue);
   });
 
+  // Spec: AI-4b
   testWidgets('no AI switch without a key on the server', (tester) async {
     await openApp(tester, FakeApi());
     expect(find.textContaining('KI-Assistent'), findsNothing);
@@ -125,5 +127,36 @@ void main() {
     expect(find.text('Fehlt: Firmenbuch-/Registernummer'), findsOneWidget);
     expect(find.textContaining('Rote Mühle'), findsNothing);
     expect(find.textContaining('Beschriftungen von Formularfeldern'), findsNothing);
+  });
+
+  // Spec: AI-4c — the finished result shows at once; polling goes on until the hints are there.
+  testWidgets('result page keeps polling while the AI runs', (tester) async {
+    final running = AiReport.fromJson(const {
+      'status': 'running',
+      'noteDe': 'KI-Hinweise werden erstellt …',
+      'disclaimerDe': 'KI-Hinweis – kann falsch sein, bitte selbst prüfen.',
+    });
+    final api = FakeApi(statuses: [
+      statusOf('new123', 'done', score: 80, ai: running),
+      statusOf('new123', 'done', score: 80, ai: AiReport.fromJson(_aiJson)),
+    ]);
+    tester.view.physicalSize = const Size(900, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        home: ResultPage(
+            api: api,
+            scanId: 'new123',
+            pollInterval: const Duration(seconds: 2))));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('KI-Hinweise werden erstellt …'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(api.getCalls, greaterThanOrEqualTo(2));
+    expect(find.text('passt nicht: „Bild“'), findsOneWidget);
+    final calls = api.getCalls;
+    await tester.pump(const Duration(seconds: 10));
+    expect(api.getCalls, calls, reason: 'polling stops once the hints are there');
   });
 }

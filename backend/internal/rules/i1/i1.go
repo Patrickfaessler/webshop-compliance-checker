@@ -184,10 +184,23 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 	return rules.Result{State: rules.Info, DecidedBy: by, NoteDe: summaryDe(sum, blocked, training), Info: rep}, nil
 }
 
-// Reserved reports whether an I1 result says the site reserves text and data mining in any form (summary other
-// than "kein Vorbehalt"). The AI assistant then sends nothing (AI-4e).
-func Reserved(res rules.Result) bool {
-	return res.State == rules.Info && res.NoteDe != summaryDe(SumNone, 0, 0)
+// Reservation values for the AI assistant (specs/13-ai-assistant.md AI-4e).
+const (
+	ReservationNone     = "none"     // I1 says clearly "kein Vorbehalt": content may be sent
+	ReservationReserved = "reserved" // a reservation in any form
+	ReservationUnknown  = "unknown"  // I1 could not decide (e.g. robots.txt not fetched): treat as reserved
+)
+
+// Reservation reads an I1 result for the AI assistant. Only a clear "kein Vorbehalt" allows sending (AI-4e).
+func Reservation(res rules.Result) string {
+	switch {
+	case res.State != rules.Info:
+		return ReservationUnknown
+	case res.NoteDe == summaryDe(SumNone, 0, 0):
+		return ReservationNone
+	default:
+		return ReservationReserved
+	}
 }
 
 func summaryDe(sum string, blocked, training int) string {

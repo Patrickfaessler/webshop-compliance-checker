@@ -514,8 +514,8 @@ func (r Report) aiView() *aiView {
 	}
 	for _, c := range r.AI.Checks {
 		g := aiGroupView{NameDe: c.CheckNameDe}
-		if c.Sent > 0 {
-			g.LinesDe = append(g.LinesDe, fmt.Sprintf("%d geprüft", c.Sent))
+		if c.Checked > 0 {
+			g.LinesDe = append(g.LinesDe, fmt.Sprintf("%d geprüft", c.Checked))
 		}
 		if c.Beyond > 0 {
 			g.LinesDe = append(g.LinesDe, fmt.Sprintf("%d weitere nicht geprüft", c.Beyond))

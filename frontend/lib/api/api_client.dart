@@ -153,7 +153,7 @@ class AiCheck {
   const AiCheck(
       {required this.check,
       required this.checkNameDe,
-      this.sent = 0,
+      this.checked = 0,
       this.beyond = 0,
       this.notChecked = 0,
       this.unquoted = 0,
@@ -162,14 +162,14 @@ class AiCheck {
 
   final String check;
   final String checkNameDe;
-  final int sent, beyond, notChecked, unquoted;
+  final int checked, beyond, notChecked, unquoted;
   final String? skippedDe;
   final bool error;
 
   factory AiCheck.fromJson(Map<String, dynamic> j) => AiCheck(
         check: (j['check'] as String?) ?? '',
         checkNameDe: (j['checkNameDe'] as String?) ?? '',
-        sent: (j['sent'] as num?)?.toInt() ?? 0,
+        checked: (j['checked'] as num?)?.toInt() ?? 0,
         beyond: (j['beyond'] as num?)?.toInt() ?? 0,
         notChecked: (j['notChecked'] as num?)?.toInt() ?? 0,
         unquoted: (j['unquoted'] as num?)?.toInt() ?? 0,
@@ -179,7 +179,7 @@ class AiCheck {
 
   /// German line of what was and was not checked, as in the HTML report.
   String get linesDe => [
-        if (sent > 0) '$sent geprüft',
+        if (checked > 0) '$checked geprüft',
         if (beyond > 0) '$beyond weitere nicht geprüft',
         if (notChecked > 0)
           '$notChecked ohne Bild oder aus Zeitgründen nicht geprüft',

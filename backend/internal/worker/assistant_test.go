@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"compliancechecker/internal/assistant"
 	"compliancechecker/internal/crawler"
@@ -36,20 +37,39 @@ func mismatchAll(req llm.Request) (string, error) {
 	return string(b), nil
 }
 
-type fakeCropper struct{ pages []string }
+type fakeCropper struct {
+	pages   []string
+	targets map[string][]crawler.Target
+	hang    bool // block until the crop budget ends (AI-4c)
+}
 
-func (f *fakeCropper) Crops(_ context.Context, pages []string, sels map[string][]string) map[string][]byte {
-	f.pages = pages
+func (f *fakeCropper) Crops(ctx context.Context, pages []string, targets map[string][]crawler.Target) map[string][]byte {
+	f.pages, f.targets = pages, targets
+	if f.hang {
+		<-ctx.Done()
+		return nil
+	}
 	out := map[string][]byte{}
 	for _, p := range pages {
-		for _, s := range sels[p] {
-			out[CropKey(p, s)] = []byte{0xff, 0xd8}
+		for _, tg := range targets[p] {
+			out[CropKey(p, tg.Selector)] = []byte{0xff, 0xd8}
 		}
 	}
 	return out
 }
 
+// clearFiles: robots.txt and ai.txt fetched, no reservation (I1 "kein Vorbehalt"), so content may be sent (AI-4e).
+var clearFiles = rules.SiteFiles{Fetched: true, RobotsStatus: 200, RobotsTxt: "User-agent: *\nAllow: /\n", TDMRepStatus: 404}
+
 func runAI(t *testing.T, on bool, c llm.Client, cr Cropper, files *rules.SiteFiles) scan.Scan {
+	t.Helper()
+	r, st := aiRunner(t, on, c, cr, files)
+	r.Run(context.Background(), Job{ScanID: "s1"})
+	s, _ := st.Get("s1")
+	return s
+}
+
+func aiRunner(t *testing.T, on bool, c llm.Client, cr Cropper, files *rules.SiteFiles) (*Runner, scan.Store) {
 	t.Helper()
 	var released []string
 	src := fakeSource{pages: []rules.Page{page(aiShop)}}
@@ -60,12 +80,11 @@ func runAI(t *testing.T, on bool, c llm.Client, cr Cropper, files *rules.SiteFil
 		Areas: []string{"accessibility"}, Status: scan.Queued, AIAssistant: on}); err != nil {
 		t.Fatal(err)
 	}
-	if files != nil {
-		r.Source = filesSource{src, *files}
+	if files == nil {
+		files = &clearFiles
 	}
-	r.Run(context.Background(), Job{ScanID: "s1"})
-	s, _ := st.Get("s1")
-	return s
+	r.Source = filesSource{src, *files}
+	return r, st
 }
 
 type filesSource struct {
@@ -171,5 +190,92 @@ func TestCropAll(t *testing.T) {
 	}
 	if r, g, _, _ := img.At(256, 85).RGBA(); r>>8 < 200 || g>>8 > 60 {
 		t.Errorf("centre not red: %v", img.At(256, 85))
+	}
+}
+
+// Spec: AI-5c — crop targets carry the image's opening tag, so the RP-3a element match runs.
+func TestCropTargetsCarrySnippet(t *testing.T) {
+	cr := &fakeCropper{}
+	runAI(t, true, &llm.Fake{Reply: mismatchAll}, cr, nil)
+	tg := cr.targets["https://shop.example/"]
+	if len(tg) != 1 || !strings.HasPrefix(tg[0].Snippet, "<img ") || !strings.Contains(tg[0].Snippet, `alt="Bild"`) || tg[0].Match["alt"] != "Bild" {
+		t.Errorf("crop targets = %+v, want the img opening tag as snippet", tg)
+	}
+}
+
+// Spec: AI-4c — the crops have their own budget; they cannot use up the model time.
+func TestCropsOwnBudget(t *testing.T) {
+	f := &llm.Fake{Reply: mismatchAll}
+	r, st := aiRunner(t, true, f, &fakeCropper{hang: true}, nil)
+	r.AICropTimeout, r.AITimeout = 50*time.Millisecond, 5*time.Second
+	r.Run(context.Background(), Job{ScanID: "s1"})
+	s, _ := st.Get("s1")
+	if s.AI == nil {
+		t.Fatal("no AI report")
+	}
+	var a7, a2 *assistant.CheckStatus
+	for i := range s.AI.Checks {
+		switch s.AI.Checks[i].Check {
+		case assistant.CheckA7:
+			a7 = &s.AI.Checks[i]
+		case assistant.CheckA2:
+			a2 = &s.AI.Checks[i]
+		}
+	}
+	if a7 == nil || a7.Checked == 0 {
+		t.Errorf("AI-A7 = %+v, want checked after the crop budget ran out", a7)
+	}
+	if a2 == nil || a2.NotChecked != 1 {
+		t.Errorf("AI-A2 = %+v, want the image not checked (no picture)", a2)
+	}
+}
+
+// Spec: AI-4c — the finished result is stored before the assistant runs ("running").
+func TestResultNotHeldBack(t *testing.T) {
+	var seen scan.Scan
+	var st scan.Store
+	f := &llm.Fake{Reply: func(req llm.Request) (string, error) {
+		if seen.ID == "" {
+			seen, _ = st.Get("s1")
+		}
+		return mismatchAll(req)
+	}}
+	r, store := aiRunner(t, true, f, &fakeCropper{}, nil)
+	st = store
+	r.Run(context.Background(), Job{ScanID: "s1"})
+	if seen.Status != scan.Done || seen.Score == nil || len(seen.RuleResults) == 0 {
+		t.Errorf("during the AI call: status %q, score %v, %d results — want the finished result", seen.Status, seen.Score, len(seen.RuleResults))
+	}
+	if seen.AI == nil || seen.AI.Status != assistant.StatusRunning {
+		t.Errorf("during the AI call: AI = %+v, want status running", seen.AI)
+	}
+	after, _ := st.Get("s1")
+	if after.AI == nil || after.AI.Status != assistant.StatusDone || after.Status != scan.Done {
+		t.Errorf("after: status %q, AI %+v", after.Status, after.AI)
+	}
+}
+
+// Spec: AI-4e — reservation unknown (site files not fetched): nothing is sent.
+func TestAssistantReservationUnknown(t *testing.T) {
+	f := &llm.Fake{Reply: mismatchAll}
+	s := runAI(t, true, f, &fakeCropper{}, &rules.SiteFiles{Fetched: false})
+	if s.AI == nil || s.AI.NoteDe != assistant.NoteReservationUnknown || len(f.Calls) != 0 {
+		t.Errorf("AI = %+v, calls = %d, want %q and no call", s.AI, len(f.Calls), assistant.NoteReservationUnknown)
+	}
+}
+
+// Spec: AI-1d — the worker passes the scan's areas: an accessibility-only scan sends no legal text.
+func TestAssistantFollowsAreas(t *testing.T) {
+	f := &llm.Fake{Reply: mismatchAll}
+	s := runAI(t, true, f, &fakeCropper{}, nil)
+	for _, c := range f.Calls {
+		if strings.HasPrefix(c.PromptVersion, "ai-r") {
+			t.Errorf("accessibility-only scan sent %s", c.PromptVersion)
+		}
+	}
+	for _, c := range s.AI.Checks {
+		if strings.HasPrefix(c.Check, "AI-R") {
+			t.Errorf("accessibility-only scan lists %s", c.Check)
+		}
 	}
 }

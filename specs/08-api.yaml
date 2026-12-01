@@ -192,7 +192,7 @@ components:
       type: object
       description: 'AI assistant hints, separate from rule results; never change state, findings or score (AI-3). Also in report.json as aiAssistant.'
       properties:
-        status: { type: string, enum: [done, skipped, error] }
+        status: { type: string, enum: [running, done, skipped, error], description: 'running = scan finished, hints still being made (AI-4c); keep polling' }
         noteDe: { type: string, description: 'e.g. no key, TDM reservation (AI-4e), daily budget used up (AI-4d)' }
         disclaimerDe: { type: string }
         hints:
@@ -220,7 +220,7 @@ components:
             properties:
               check: { type: string }
               checkNameDe: { type: string }
-              sent: { type: integer }
+              checked: { type: integer, description: 'items with a usable answer (AI-2e)' }
               beyond: { type: integer, description: 'over the cap of 20 (AI-1c)' }
               notChecked: { type: integer }
               unquoted: { type: integer }

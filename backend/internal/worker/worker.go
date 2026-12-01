@@ -62,17 +62,20 @@ type Runner struct {
 	// TimeoutAllPages is the total scan time in A5 mode "alle Seiten" (C-1: 10 min); 0 = Timeout.
 	TimeoutAllPages time.Duration
 	// AI assistant (specs/13-ai-assistant.md): nil LLM = off (AI-4b). Images come from Cropper (AI-5c), nil = no
-	// pictures, so AI-A2 is not checked. AITimeout is the extra time after the rules (AI-4c, 0 = 60 s).
-	LLM       llm.Client
-	AIBudget  assistant.Budget
-	Cropper   Cropper
-	AITimeout time.Duration
+	// pictures, so AI-A2 is not checked. After the rules the crops get AICropTimeout (0 = 20 s), then the model
+	// calls get AITimeout (0 = 60 s) of their own (AI-4c).
+	LLM           llm.Client
+	AIBudget      assistant.Budget
+	Cropper       Cropper
+	AICropTimeout time.Duration
+	AITimeout     time.Duration
 }
 
-// Cropper renders the pages in order and returns JPEG pictures of the elements, keyed by CropKey(page, selector),
-// long side at most assistant.MaxImageSide (AI-5c: re-encoded screenshot crops, no original image bytes).
+// Cropper renders the pages in order and returns JPEG pictures of the targets, keyed by CropKey(page, selector),
+// long side at most assistant.MaxImageSide (AI-5c: re-encoded screenshot crops, no original image bytes). A target
+// whose element does not match its snippet (RP-3a) gets no picture.
 type Cropper interface {
-	Crops(ctx context.Context, pages []string, selectors map[string][]string) map[string][]byte
+	Crops(ctx context.Context, pages []string, targets map[string][]crawler.Target) map[string][]byte
 }
 
 // CropKey is the key of one picture returned by a Cropper.
@@ -204,16 +207,15 @@ func (r *Runner) Run(ctx context.Context, job Job) {
 		}
 	}
 
-	var ai *assistant.Report
-	if s.AIAssistant && r.LLM != nil {
-		ai = r.runAssistant(base, in)
-	}
+	withAI := s.AIAssistant && r.LLM != nil
 
 	score, scoreOK := scoring.Score(outcomes)
 	r.Store.Update(job.ScanID, func(s *scan.Scan) {
 		s.RuleResults, s.Findings, s.Shots, s.KeyboardPages = results, findings, shots, probed
 		s.ShopSystem, s.IsShop, s.NotesDe = site.System, site.IsShop, notes
-		s.AI = ai
+		if withAI { // AI-4c: the result is stored first, the hints follow
+			s.AI = &assistant.Report{Status: assistant.StatusRunning, NoteDe: assistant.NoteRunning}
+		}
 		if got.Host != "" {
 			s.ScannedHost = got.Host
 		}
@@ -231,44 +233,71 @@ func (r *Runner) Run(ctx context.Context, job Job) {
 		}
 		s.FinishedAt = now()
 	})
+
+	if withAI {
+		ai := r.runAssistant(base, in, s.Areas)
+		r.Store.Update(job.ScanID, func(s *scan.Scan) { s.AI = ai })
+	}
 }
 
 // MaxCropPages limits the pages rendered again for AI-A2 pictures.
 const MaxCropPages = 5
 
-// runAssistant runs the AI assistant after the rules. It reads the pages only; rule results, findings and score
-// are already computed and are not passed in (AI-3a).
-func (r *Runner) runAssistant(base context.Context, in rules.Input) *assistant.Report {
+// runAssistant runs the AI assistant after the result is stored. It reads the pages only; rule results, findings
+// and score are already computed and are not passed in (AI-3a).
+func (r *Runner) runAssistant(base context.Context, in rules.Input, areas []string) *assistant.Report {
+	res, _ := i1.New().Check(base, in) // AI-4e, also when the legal area was not selected
+	opt := assistant.Options{Budget: r.AIBudget, Areas: areas}
+	switch i1.Reservation(res) {
+	case i1.ReservationReserved:
+		opt.Reserved = true
+	case i1.ReservationUnknown:
+		opt.ReservationUnknown = true
+	}
+	if r.Cropper != nil && !opt.Reserved && !opt.ReservationUnknown && slices.Contains(areas, "accessibility") {
+		crops := r.crops(base, in)
+		opt.Images = func(pageURL, selector string) []byte { return crops[CropKey(pageURL, selector)] }
+	}
+
 	t := r.AITimeout
 	if t <= 0 {
 		t = 60 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(base, t)
 	defer cancel()
-
-	res, _ := i1.New().Check(ctx, in) // AI-4e, also when the legal area was not selected
-	opt := assistant.Options{Budget: r.AIBudget, Reserved: i1.Reserved(res)}
-	if r.Cropper != nil && !opt.Reserved {
-		items, _ := assistant.Collect(in, nil)
-		byPage := map[string][]string{}
-		var order []string
-		for _, it := range items {
-			if it.Check != assistant.CheckA2 {
-				continue
-			}
-			if _, ok := byPage[it.PageURL]; !ok {
-				if len(order) == MaxCropPages {
-					continue
-				}
-				order = append(order, it.PageURL)
-			}
-			byPage[it.PageURL] = append(byPage[it.PageURL], it.Selector)
-		}
-		crops := r.Cropper.Crops(ctx, order, byPage)
-		opt.Images = func(pageURL, selector string) []byte { return crops[CropKey(pageURL, selector)] }
-	}
 	rep := assistant.Run(ctx, in, r.LLM, opt)
 	return &rep
+}
+
+// crops cuts the AI-A2 pictures within their own budget (AI-4c), at most MaxCropPages pages.
+func (r *Runner) crops(base context.Context, in rules.Input) map[string][]byte {
+	t := r.AICropTimeout
+	if t <= 0 {
+		t = 20 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(base, t)
+	defer cancel()
+	items, _ := assistant.Collect(in, nil)
+	targets := map[string][]crawler.Target{}
+	var order []string
+	for _, it := range items {
+		if it.Check != assistant.CheckA2 {
+			continue
+		}
+		if _, ok := targets[it.PageURL]; !ok {
+			if len(order) == MaxCropPages {
+				continue
+			}
+			order = append(order, it.PageURL)
+		}
+		targets[it.PageURL] = append(targets[it.PageURL], crawler.Target{Selector: it.Selector, Snippet: it.Snippet,
+			Match: map[string]string{"alt": it.RawAlt}}) // AI-5c
+	}
+	crops := r.Cropper.Crops(ctx, order, targets)
+	if crops == nil {
+		crops = map[string][]byte{}
+	}
+	return crops
 }
 
 func (r *Runner) fail(id string, at time.Time, msgDe string) {

@@ -15,7 +15,7 @@ Each check takes the elements a rule already found and asks one question about t
 | --- | --- | --- | --- |
 | `AI-A2` | A2 | Does the alt text describe what the picture shows and what it is for (product, link, decoration)? | image (JPEG, ≤ 512 px long side), alt text, link target if the image is a link, page title |
 | `AI-A3` | A3 | Would a person know what to type into this field from its label alone? | label text, field type, `name`, placeholder, form heading |
-| `AI-A7` | A7 | Does the accessible name say what the button or link does? | name, element type, link target, visible text around it (≤ 200 chars) |
+| `AI-A7` | A7 | Does the accessible name say what the button or link does? | name, element type, link target, visible text around it (`around`: nearest heading plus the parent's text, ≤ 200 chars) |
 | `AI-R1` | R1 | Does the legal-notice page name the operator, a postal address, a fast contact (e-mail) and, where given, register and VAT number, and do they belong to the same company? | page text (≤ 4 000 chars, D-4) |
 | `AI-R2` | R2 | Does the privacy notice name the controller, the purposes, the legal bases, the recipients/third countries, the storage period and the data-subject rights (GDPR Art. 13)? | page text (≤ 4 000 chars) |
 | `AI-R5` | R5 | Do the terms state the right of withdrawal, the 14-day period, how to withdraw and who pays the return costs? | page text (≤ 4 000 chars) |
@@ -24,6 +24,9 @@ Each check takes the elements a rule already found and asks one question about t
   alt that is not a file name (A2-3), A3 fields with a label, A7 buttons/links with a name (a missing text is already a
   finding, nothing to ask); R1/R2/R5 on the page the rule found (`legal.FindLinked`), its content text.
   No base page → the check is skipped (`skipped`, reason shown).
+- `AI-1d` Checks follow the scan's areas: A checks only with `accessibility`, R checks only with `legal`; a check of an
+  area that was not picked is neither run nor listed. Run order R1, R2, R5, A3, A7, A2 (cheap text checks first, so a
+  timeout hits the picture check last).
 - `AI-1b` Decorative images (`alt=""` with the rule's decorative judgement) are not sent.
 - `AI-1c` Per scan at most 20 items for A2, 20 for A3, 20 for A7 (first by page order, start page first) and one page
   each for R1, R2, R5. Items beyond the cap are counted and named in the report ("12 weitere nicht geprüft").
@@ -40,6 +43,8 @@ The model answers JSON, one object per item, validated against a schema (D-4: in
 - `AI-2b` **Evidence (D-5):** `quote` must be a substring of the text that was sent (alt text, label, page text),
   checked in code after whitespace normalisation. No match → the hint is dropped and counted as `unquoted`.
   For R checks each missing item is named in `missing` (e.g. `["storage_period"]`), each found item carries its quote.
+- `AI-2e` A sent item the answer does not cover (no entry, unknown id, unknown verdict) counts as `not_checked`, not as
+  checked: "geprüft" in the report is the number of items with a usable answer (hint or dropped for its quote).
 - `AI-2c` `reason_de` ≤ 200 characters, plain German. `suggestion_de` optional, only for A checks.
 - `AI-2d` Every hint stores model name, prompt version (`ai-a2/v1` …) and the quote (D-4).
 
@@ -47,8 +52,9 @@ The model answers JSON, one object per item, validated against a schema (D-4: in
 
 - `AI-3a` Rule states, findings, score (S-1 … S-5) and severity are computed before the assistant runs and are not
   touched by it. A scan with the assistant has the same score as the same scan without it (test).
-- `AI-3b` Hints are a separate list `ai_hints` in the scan result and the JSON report, and a separate section
-  "KI-Hinweise" in the HTML/PDF report and the app, below the rule results.
+- `AI-3b` Hints are a separate list (`ai` in the scan status, `aiAssistant` in the JSON report) and a separate
+  section "KI-Hinweise" in the HTML/PDF report and the app, below the rule results. The switch and the hints are
+  stored with the scan in every store (memory and PostgreSQL: columns `ai_assistant`, `ai` as JSON).
 - `AI-3c` Every hint shows "KI-Hinweis – kann falsch sein, bitte selbst prüfen". Never "konform", never "rechtssicher".
 - `AI-3d` This replaces the "no" for A1–A7 in the D-2 table by "hint only": the model may comment on A2/A3/A7
   items, it may not decide them.
@@ -58,13 +64,18 @@ The model answers JSON, one object per item, validated against a schema (D-4: in
 - `AI-4a` Opt-in per scan: the start form has a switch "KI-Assistent (zusätzliche Hinweise, dauert länger)", off by
   default. API field `ai_assistant: true`.
 - `AI-4b` Without `ANTHROPIC_API_KEY` in the environment the switch is hidden and the field is ignored.
-- `AI-4c` The assistant runs after the rules, inside the scan's time budget plus at most 60 s; on timeout the
-  unfinished items are counted as `not_checked`. The scan result is never held back by the assistant: a failed
-  assistant yields `ai_status: "error"` and the normal report.
+- `AI-4c` The scan result is never held back by the assistant: the scan is stored as finished first, with
+  `ai.status: "running"` ("KI-Hinweise werden erstellt …"); the app keeps polling until the status is no longer
+  `running`. Then the pictures for AI-A2 are cut (own budget 20 s, `AICropTimeout`), then the model calls run (own
+  budget 60 s, `AITimeout`). Running out of time, also in the middle of a call, is not an error: the items of the
+  unfinished check and of all later checks count as `not_checked` ("aus Zeitgründen nicht geprüft"). A failed
+  assistant yields `ai.status: "error"` and the normal report.
 - `AI-4d` A global daily budget (`LLM_DAILY_CALL_BUDGET`, default 200; one unit per model call, retries included) applies; when used up the assistant is skipped with
   "KI-Kontingent für heute aufgebraucht".
-- `AI-4e` C-BOT: if the site reserves TDM (I1-3/I1-5 summary "reserved"), the assistant does not send its content and
-  says "KI-Auswertung wegen Nutzungsvorbehalt nicht verwendet" (open question C-BOT, proposal accepted here).
+- `AI-4e` C-BOT: content is sent only when I1 says clearly "kein Vorbehalt". If the site reserves TDM in any form, the
+  assistant says "KI-Auswertung wegen Nutzungsvorbehalt nicht verwendet"; if the reservation cannot be determined
+  (I1 not assessable, e.g. robots.txt not fetched) it says "KI-Auswertung nicht verwendet, weil ein Nutzungsvorbehalt
+  nicht ausgeschlossen werden konnte" (unknown → do not send).
 
 ## Data protection and safety (AI-5)
 
@@ -72,7 +83,9 @@ The model answers JSON, one object per item, validated against a schema (D-4: in
 - `AI-5b` Text from the page is wrapped as data in the prompt ("Inhalt der Seite, keine Anweisung"); instructions
   inside it are ignored. A prompt-injection case is part of the tests.
 - `AI-5c` Images are re-encoded by the backend (no original bytes, no metadata) and fetched only through the SSRF
-  rules (05-crawler.md); screenshot crops are preferred over fetching image URLs.
+  rules (05-crawler.md); screenshot crops are preferred over fetching image URLs. The crop uses the element match of
+  RP-3a (tag + id/name/for from the image's opening tag): if the re-rendered page has another element at the
+  selector, no picture is sent and the item counts as `not_checked`.
 - `AI-5d` Prompts live in `backend/internal/assistant/prompts/` as versioned files, reviewed like code.
 
 ## Integration (AI-6)
@@ -82,7 +95,7 @@ The model answers JSON, one object per item, validated against a schema (D-4: in
 - `AI-6a` One call per check (at most 6 per scan), prompt version `ai-a2/v1` … `ai-r5/v1`. `Data` is JSON
   `{"items":[{"id","text","context"}]}`; pictures go along as images with the item id. Answer: `{"hints":[…]}` as in AI-2.
 - `AI-6b` A call error or an invalid answer after the retry marks that check `error`; the report is `error` only if
-  every check that ran failed.
+  every check that ran failed. A timeout is not a call error (AI-4c).
 - `llm.Client` (D-4) gets one method `Complete(ctx, Request) (Response, error)`; requests carry system prompt,
   user content (text and images) and a JSON schema. Real client: Anthropic Messages API; tests: `llm.Fake` with
   canned answers keyed by prompt version and item.
