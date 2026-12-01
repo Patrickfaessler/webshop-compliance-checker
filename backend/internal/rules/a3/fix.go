@@ -32,7 +32,10 @@ func labelFix(field *html.Node, snippet string, next func() int, taken func(stri
 	if group {
 		label, note = attr("value"), "Optionsgruppen zusätzlich mit <fieldset> und <legend> beschriften."
 	}
-	if label == "" && name != "" && !group {
+	if label == "" && typ == "search" {
+		label = "Suche" // German, also when the name is English ("search_q")
+	}
+	if label == "" && !group && hasWord(name) {
 		label = humanize(name)
 	}
 	if label == "" {
@@ -73,4 +76,21 @@ func humanize(name string) string {
 		r[0] = unicode.ToUpper(r[0])
 	}
 	return string(r)
+}
+
+// hasWord reports whether a field name contains a word of at least 3 letters; names like "q" or "s_q_x" make no
+// useful label.
+func hasWord(name string) bool {
+	run := 0
+	for _, r := range name {
+		if unicode.IsLetter(r) {
+			run++
+			if run >= 3 {
+				return true
+			}
+		} else {
+			run = 0
+		}
+	}
+	return false
 }

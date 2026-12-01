@@ -74,6 +74,7 @@ type sectionView struct {
 type markView struct {
 	N        int
 	Style    template.CSS // left/top/width/height in percent of the image
+	Badge    string       // badge position (RP-7): "" left of the frame, "in" inside its corner, "below" under it
 	Label    string
 	SevClass string
 }
@@ -314,7 +315,34 @@ func pct(v, total float64) string {
 func markIn(b Box, w, h float64) markView {
 	// safe: only numbers formatted by pct
 	return markView{Style: template.CSS(fmt.Sprintf("left:%s;top:%s;width:%s;height:%s",
-		pct(b.X, w), pct(b.Y, h), pct(b.Width, w), pct(b.Height, h)))}
+		pct(b.X, w), pct(b.Y, h), pct(b.Width, w), pct(b.Height, h))), Badge: badgeAt(b, w, h)}
+}
+
+// Badge placement (RP-7). The badge has a fixed size on screen while the image is shown scaled down, so every room
+// is judged at the smallest display width we design for (badgeDisplayW): 12 % of a 300 px wide image is 36 px, enough
+// for a 3-digit badge left of the frame. A frame that starts further left gets the badge inside its corner if the frame
+// is at least badge-sized on screen, else below it, else above it (whichever fits inside the image), else inside.
+const (
+	badgeRoom      = 0.12
+	badgeDisplayW  = 300.0      // px: smallest width a screenshot or crop is shown at
+	badgeW, badgeH = 40.0, 24.0 // px on screen: badge incl. margin
+)
+
+func badgeAt(b Box, w, h float64) string {
+	if w <= 0 || b.X >= badgeRoom*w {
+		return ""
+	}
+	s := badgeDisplayW / w // screen px per CSS px at the smallest display width
+	switch {
+	case b.Width*s >= badgeW && b.Height*s >= badgeH:
+		return "in"
+	case (h-(b.Y+b.Height))*s >= badgeH:
+		return "below"
+	case b.Y*s >= badgeH:
+		return "above"
+	default:
+		return "in" // no room outside: covering part of a tiny frame beats a cut-off number
+	}
 }
 
 // crop cuts the area around a box out of the screenshot (with some margin) and returns it with the box position

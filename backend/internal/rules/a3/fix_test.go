@@ -1,6 +1,7 @@
 package a3
 
 import (
+	"strings"
 	"testing"
 
 	"compliancechecker/internal/fixes"
@@ -25,6 +26,28 @@ func TestA3Fix(t *testing.T) {
 	if f := none.Findings[0].Fix; f == nil || f.Code != "<label for=\"feld-1\">Beschriftung</label>\nid=\"feld-1\" am Feld ergänzen" ||
 		f.NoteDe != "Beschriftungstext bitte anpassen." {
 		t.Errorf("none: %+v", f)
+	}
+	search := run(t, `<input type="search" name="q">`, axe(`<input type="search" name="q">`))
+	if f := search.Findings[0].Fix; f == nil || f.Code != "<label for=\"q\">Suche</label>\nid=\"q\" am Feld ergänzen" {
+		t.Errorf("short name, search: %+v", f)
+	}
+	short := run(t, `<input type="text" name="nl">`, axe(`<input type="text" name="nl">`))
+	if f := short.Findings[0].Fix; f == nil || f.Code != "<label for=\"nl\">Beschriftung</label>\nid=\"nl\" am Feld ergänzen" ||
+		f.NoteDe != "Beschriftungstext bitte anpassen." {
+		t.Errorf("short name: %+v", f)
+	}
+	// review #10: a search field gets "Suche" also with an English name; names without a word get the note
+	eng := run(t, `<input type="search" name="search_q">`, axe(`<input type="search" name="search_q">`))
+	if f := eng.Findings[0].Fix; f == nil || !strings.Contains(f.Code, ">Suche</label>") {
+		t.Errorf("search_q: %+v", f)
+	}
+	noWord := run(t, `<input type="text" name="s_q_x">`, axe(`<input type="text" name="s_q_x">`))
+	if f := noWord.Findings[0].Fix; f == nil || !strings.Contains(f.Code, ">Beschriftung</label>") || f.NoteDe != "Beschriftungstext bitte anpassen." {
+		t.Errorf("s_q_x: %+v", f)
+	}
+	word := run(t, `<input type="text" name="e_mail">`, axe(`<input type="text" name="e_mail">`))
+	if f := word.Findings[0].Fix; f == nil || !strings.Contains(f.Code, ">E mail</label>") {
+		t.Errorf("e_mail: %+v", f)
 	}
 	evil := run(t, `<input id="q" placeholder='"><script>x</script>'>`, nil)
 	if f := evil.Findings[0].Fix; f == nil || f.Code != `<label for="q">&#34;&gt;&lt;script&gt;x&lt;/script&gt;</label>` {
