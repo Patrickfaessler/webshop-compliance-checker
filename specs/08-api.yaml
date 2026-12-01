@@ -8,6 +8,18 @@ info:
 servers:
   - url: http://localhost:8080
 paths:
+  /api/config:
+    get:
+      summary: Options the start form offers (AI-4b)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  aiAssistant: { type: boolean, description: 'the server has an API key; offer the AI assistant switch' }
   /api/scans:
     post:
       summary: Start a scan (F1)
@@ -154,6 +166,7 @@ components:
         previousScanId: { type: string, description: 'F9 re-scan comparison' }
         keyboardAllPages: { type: boolean, default: false, description: 'A5 mode "alle Seiten" (10 min limit, C-1)' }
         keyboardMaxPresses: { type: integer, minimum: 50, maximum: 1000, default: 200, description: 'A5 Tab limit per page (A5-8)' }
+        aiAssistant: { type: boolean, default: false, description: 'AI assistant hints (AI-4a); ignored without an API key (AI-4b)' }
     ScanStatus:
       type: object
       properties:
@@ -173,6 +186,46 @@ components:
         isShop: { type: boolean, description: 'shop signals found (C-6d); false = R5-R7 not_applicable' }
         scannedHost: { type: string, description: 'host actually scanned after a same-site redirect of the start page (C-6e)' }
         notesDe: { type: array, items: { type: string }, description: 'German hints about the crawl (overlay, empty pages, bot protection, no shop; C-6)' }
+        aiAssistant: { type: boolean, description: 'AI assistant requested and available (AI-4a)' }
+        ai: { $ref: '#/components/schemas/AIReport' }
+    AIReport:
+      type: object
+      description: 'AI assistant hints, separate from rule results; never change state, findings or score (AI-3). Also in report.json as aiAssistant.'
+      properties:
+        status: { type: string, enum: [done, skipped, error] }
+        noteDe: { type: string, description: 'e.g. no key, TDM reservation (AI-4e), daily budget used up (AI-4d)' }
+        disclaimerDe: { type: string }
+        hints:
+          type: array
+          items:
+            type: object
+            properties:
+              check: { type: string, enum: [AI-A2, AI-A3, AI-A7, AI-R1, AI-R2, AI-R5] }
+              checkNameDe: { type: string }
+              url: { type: string }
+              selector: { type: string }
+              text: { type: string, description: 'the judged alt text, label or name (A checks)' }
+              verdict: { type: string, enum: [ok, doubtful, mismatch] }
+              verdictDe: { type: string }
+              quote: { type: string, description: 'verbatim from the sent text (AI-2b)' }
+              reasonDe: { type: string }
+              suggestionDe: { type: string }
+              missingDe: { type: array, items: { type: string } }
+              model: { type: string }
+              promptVersion: { type: string }
+        checks:
+          type: array
+          items:
+            type: object
+            properties:
+              check: { type: string }
+              checkNameDe: { type: string }
+              sent: { type: integer }
+              beyond: { type: integer, description: 'over the cap of 20 (AI-1c)' }
+              notChecked: { type: integer }
+              unquoted: { type: integer }
+              skippedDe: { type: string }
+              error: { type: boolean }
     RuleResult:
       type: object
       properties:

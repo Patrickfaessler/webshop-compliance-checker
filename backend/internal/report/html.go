@@ -40,6 +40,24 @@ type htmlView struct {
 	FindingCount                                              int
 	ElementCount                                              int // RP-14: findings with groups counted once
 	CropsOmitted                                              bool
+	AI                                                        *aiView // AI-3b; nil = no assistant
+}
+
+// aiView is the block "KI-Hinweise" (specs/13-ai-assistant.md AI-3b, AI-3c).
+type aiView struct {
+	NoteDe, Disclaimer string
+	Groups             []aiGroupView
+}
+
+type aiGroupView struct {
+	NameDe  string
+	LinesDe []string // what was checked, what not (AI-1c, AI-2b, AI-4c)
+	OK      int      // items judged "passt", not listed one by one
+	Hints   []aiHintView
+}
+
+type aiHintView struct {
+	VerdictDe, VerdictClass, URL, Text, Quote, ReasonDe, SuggestionDe, MissingDe string
 }
 
 type countView struct {
@@ -149,6 +167,7 @@ func (r Report) HTML() ([]byte, error) {
 	}
 
 	v.Sections, v.CropsOmitted = r.sections(names)
+	v.AI = r.aiView()
 
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, v); err != nil {
@@ -482,4 +501,54 @@ func ElementCount(fs []Finding) int {
 		}
 	}
 	return n
+}
+
+// aiView groups the AI hints by check; "passt" is only counted (AI-3b).
+func (r Report) aiView() *aiView {
+	if r.AI == nil {
+		return nil
+	}
+	v := &aiView{NoteDe: r.AI.NoteDe, Disclaimer: r.AI.DisclaimerDe}
+	if r.AI.Status == "error" && v.NoteDe == "" {
+		v.NoteDe = "Die KI-Auswertung ist fehlgeschlagen. Die Prüfergebnisse oben sind davon nicht betroffen."
+	}
+	for _, c := range r.AI.Checks {
+		g := aiGroupView{NameDe: c.CheckNameDe}
+		if c.Sent > 0 {
+			g.LinesDe = append(g.LinesDe, fmt.Sprintf("%d geprüft", c.Sent))
+		}
+		if c.Beyond > 0 {
+			g.LinesDe = append(g.LinesDe, fmt.Sprintf("%d weitere nicht geprüft", c.Beyond))
+		}
+		if c.NotChecked > 0 {
+			g.LinesDe = append(g.LinesDe, fmt.Sprintf("%d ohne Bild oder aus Zeitgründen nicht geprüft", c.NotChecked))
+		}
+		if c.Unquoted > 0 {
+			g.LinesDe = append(g.LinesDe, fmt.Sprintf("%d Antworten ohne passendes Zitat verworfen", c.Unquoted))
+		}
+		if c.Error {
+			g.LinesDe = append(g.LinesDe, "Auswertung fehlgeschlagen")
+		}
+		if c.SkippedDe != "" {
+			g.LinesDe = append(g.LinesDe, c.SkippedDe)
+		}
+		for _, h := range r.AI.Hints {
+			if h.Check != c.Check {
+				continue
+			}
+			if h.Verdict == "ok" {
+				g.OK++
+				continue
+			}
+			g.Hints = append(g.Hints, aiHintView{
+				VerdictDe: h.VerdictDe, VerdictClass: "ai-" + h.Verdict, URL: h.URL, Text: h.Text, Quote: h.Quote,
+				ReasonDe: h.ReasonDe, SuggestionDe: h.SuggestionDe, MissingDe: strings.Join(h.MissingDe, ", "),
+			})
+		}
+		if len(g.LinesDe) == 0 && g.OK == 0 && len(g.Hints) == 0 {
+			continue
+		}
+		v.Groups = append(v.Groups, g)
+	}
+	return v
 }

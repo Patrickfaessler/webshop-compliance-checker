@@ -22,6 +22,8 @@ class ScanStatus {
     this.keyboardPagesProbed = 0,
     this.shopSystem,
     this.notesDe = const [],
+    this.aiAssistant = false,
+    this.ai,
   });
 
   final String id;
@@ -42,6 +44,10 @@ class ScanStatus {
   /// C-6: detected shop system ("" / null = unknown) and German hints about the crawl.
   final String? shopSystem;
   final List<String> notesDe;
+
+  /// AI assistant (specs/13-ai-assistant.md): requested for this scan, and its hints once finished (AI-3b).
+  final bool aiAssistant;
+  final AiReport? ai;
 
   bool get isFinished =>
       status == 'done' ||
@@ -66,7 +72,121 @@ class ScanStatus {
         keyboardPagesProbed: (j['keyboardPagesProbed'] as num?)?.toInt() ?? 0,
         shopSystem: j['shopSystem'] as String?,
         notesDe: ((j['notesDe'] as List?) ?? const []).cast<String>(),
+        aiAssistant: (j['aiAssistant'] as bool?) ?? false,
+        ai: j['ai'] == null
+            ? null
+            : AiReport.fromJson(j['ai'] as Map<String, dynamic>),
       );
+}
+
+/// The AI assistant's hints, separate from rule results (AI-3b). Never changes state, findings or score.
+class AiReport {
+  const AiReport(
+      {required this.status,
+      this.noteDe,
+      required this.disclaimerDe,
+      this.hints = const [],
+      this.checks = const []});
+
+  final String status; // done | skipped | error
+  final String? noteDe;
+  final String disclaimerDe;
+  final List<AiHint> hints;
+  final List<AiCheck> checks;
+
+  factory AiReport.fromJson(Map<String, dynamic> j) => AiReport(
+        status: (j['status'] as String?) ?? '',
+        noteDe: j['noteDe'] as String?,
+        disclaimerDe: (j['disclaimerDe'] as String?) ?? '',
+        hints: [
+          for (final h in (j['hints'] as List?) ?? const [])
+            AiHint.fromJson(h as Map<String, dynamic>),
+        ],
+        checks: [
+          for (final c in (j['checks'] as List?) ?? const [])
+            AiCheck.fromJson(c as Map<String, dynamic>),
+        ],
+      );
+}
+
+/// One hint with its quote (AI-2).
+class AiHint {
+  const AiHint(
+      {required this.check,
+      required this.checkNameDe,
+      required this.url,
+      this.text,
+      required this.verdict,
+      required this.verdictDe,
+      required this.quote,
+      required this.reasonDe,
+      this.suggestionDe,
+      this.missingDe = const []});
+
+  final String check;
+  final String checkNameDe;
+  final String url;
+  final String? text;
+  final String verdict; // ok | doubtful | mismatch
+  final String verdictDe;
+  final String quote;
+  final String reasonDe;
+  final String? suggestionDe;
+  final List<String> missingDe;
+
+  factory AiHint.fromJson(Map<String, dynamic> j) => AiHint(
+        check: (j['check'] as String?) ?? '',
+        checkNameDe: (j['checkNameDe'] as String?) ?? '',
+        url: (j['url'] as String?) ?? '',
+        text: j['text'] as String?,
+        verdict: (j['verdict'] as String?) ?? '',
+        verdictDe: (j['verdictDe'] as String?) ?? '',
+        quote: (j['quote'] as String?) ?? '',
+        reasonDe: (j['reasonDe'] as String?) ?? '',
+        suggestionDe: j['suggestionDe'] as String?,
+        missingDe: ((j['missingDe'] as List?) ?? const []).cast<String>(),
+      );
+}
+
+/// What happened to one check (AI-1c, AI-2b).
+class AiCheck {
+  const AiCheck(
+      {required this.check,
+      required this.checkNameDe,
+      this.sent = 0,
+      this.beyond = 0,
+      this.notChecked = 0,
+      this.unquoted = 0,
+      this.skippedDe,
+      this.error = false});
+
+  final String check;
+  final String checkNameDe;
+  final int sent, beyond, notChecked, unquoted;
+  final String? skippedDe;
+  final bool error;
+
+  factory AiCheck.fromJson(Map<String, dynamic> j) => AiCheck(
+        check: (j['check'] as String?) ?? '',
+        checkNameDe: (j['checkNameDe'] as String?) ?? '',
+        sent: (j['sent'] as num?)?.toInt() ?? 0,
+        beyond: (j['beyond'] as num?)?.toInt() ?? 0,
+        notChecked: (j['notChecked'] as num?)?.toInt() ?? 0,
+        unquoted: (j['unquoted'] as num?)?.toInt() ?? 0,
+        skippedDe: j['skippedDe'] as String?,
+        error: (j['error'] as bool?) ?? false,
+      );
+
+  /// German line of what was and was not checked, as in the HTML report.
+  String get linesDe => [
+        if (sent > 0) '$sent geprüft',
+        if (beyond > 0) '$beyond weitere nicht geprüft',
+        if (notChecked > 0)
+          '$notChecked ohne Bild oder aus Zeitgründen nicht geprüft',
+        if (unquoted > 0) '$unquoted Antworten ohne passendes Zitat verworfen',
+        if (error) 'Auswertung fehlgeschlagen',
+        if (skippedDe != null && skippedDe!.isNotEmpty) skippedDe!,
+      ].join(' · ');
 }
 
 class RuleResult {
@@ -263,9 +383,15 @@ class ApiException implements Exception {
 
 abstract class ApiClient {
   /// [keyboardAllPages] and [keyboardMaxPresses] are the A5 options (A5-6, A5-8).
+  /// [aiAssistant] asks for AI hints (AI-4a); the server ignores it without a key.
   Future<ScanStatus> createScan(String url, List<String> areas,
-      {bool keyboardAllPages = false, int keyboardMaxPresses = 200});
+      {bool keyboardAllPages = false,
+      int keyboardMaxPresses = 200,
+      bool aiAssistant = false});
   Future<ScanStatus> getScan(String id);
+
+  /// Whether the server offers the AI assistant (AI-4b); false on any error.
+  Future<bool> aiAvailable();
   Future<ScanFindings> getFindings(String id);
 
   /// Download URL of the finished report; [ext] is `pdf` or `json` (F10, F13).
@@ -303,7 +429,9 @@ class HttpApiClient implements ApiClient {
 
   @override
   Future<ScanStatus> createScan(String url, List<String> areas,
-      {bool keyboardAllPages = false, int keyboardMaxPresses = 200}) async {
+      {bool keyboardAllPages = false,
+      int keyboardMaxPresses = 200,
+      bool aiAssistant = false}) async {
     final json = await _send(() => _http.post(
           Uri.parse('$_base/api/scans'),
           headers: {'Content-Type': 'application/json'},
@@ -312,9 +440,20 @@ class HttpApiClient implements ApiClient {
             'areas': areas,
             'keyboardAllPages': keyboardAllPages,
             'keyboardMaxPresses': keyboardMaxPresses,
+            if (aiAssistant) 'aiAssistant': true,
           }),
         ));
     return ScanStatus.fromJson(json);
+  }
+
+  @override
+  Future<bool> aiAvailable() async {
+    try {
+      final j = await _send(() => _http.get(Uri.parse('$_base/api/config')));
+      return (j['aiAssistant'] as bool?) ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"compliancechecker/internal/assistant"
 	"compliancechecker/internal/rules"
 	"compliancechecker/internal/scan"
 )
@@ -406,5 +407,64 @@ func TestReportInfoBlock(t *testing.T) {
 	}
 	if _, err := r.PDF(PDFOptions{}); err != nil {
 		t.Errorf("text PDF with info block: %v", err)
+	}
+}
+
+func aiScan(t *testing.T) scan.Scan {
+	sc := visualScan(t)
+	sc.AI = &assistant.Report{Status: assistant.StatusDone, Hints: []assistant.Hint{
+		{Check: assistant.CheckA2, PageURL: "https://shop.example/", Selector: "img", Text: "Bild", Verdict: assistant.VerdictMismatch,
+			Quote: "Bild", ReasonDe: "Sagt nicht, was zu sehen ist.", SuggestionDe: "Kaffeemühle aus Holz", Model: "m", PromptVersion: "ai-a2/v1"},
+		{Check: assistant.CheckA2, PageURL: "https://shop.example/", Text: "Rote Mühle", Verdict: assistant.VerdictOK, Quote: "Rote Mühle"},
+		{Check: assistant.CheckR1, PageURL: "https://shop.example/impressum", Verdict: assistant.VerdictDoubtful, Quote: "Muster GmbH",
+			ReasonDe: "Registernummer fehlt.", Missing: []string{"register", "erfunden"}},
+	}, Checks: []assistant.CheckStatus{
+		{Check: assistant.CheckA2, Sent: 20, Beyond: 10, Unquoted: 1},
+		{Check: assistant.CheckA3},
+		{Check: assistant.CheckR1, Sent: 1},
+		{Check: assistant.CheckR2, SkippedDe: "Keine Datenschutzerklärung gefunden."},
+	}}
+	return sc
+}
+
+// Spec: AI-3b, AI-3c, AI-2a, AI-1c — own block "KI-Hinweise" with disclaimer; "passt" only counted.
+func TestReportAIBlock(t *testing.T) {
+	r, err := Build(aiScan(t), metas, t0.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := r.HTML()
+	h := string(b)
+	for _, want := range []string{`<h2 id="ki">KI-Hinweise</h2>`, assistant.DisclaimerDe, "Bildtexte (zu A2)", "20 geprüft · 10 weitere nicht geprüft · 1 Antworten ohne passendes Zitat verworfen · 1 passen",
+		"passt nicht", "„Bild“", "Vorschlag: „Kaffeemühle aus Holz“", "Fehlt: Firmenbuch-/Registernummer</p>", "Keine Datenschutzerklärung gefunden."} {
+		if !strings.Contains(h, want) {
+			t.Errorf("HTML misses %q", want)
+		}
+	}
+	if strings.Contains(h, "„Rote Mühle“") || strings.Contains(h, "Beschriftungen von Formularfeldern") || strings.Contains(h, "erfunden") {
+		t.Error("ok hint listed, empty check shown or unknown missing key shown")
+	}
+	if ki := h[strings.Index(h, `<h2 id="ki">`):]; strings.Contains(strings.ToLower(ki), "konform") {
+		t.Error("AI block says konform")
+	}
+
+	j, _ := r.JSON()
+	var got struct {
+		AI *AIReport `json:"aiAssistant"`
+	}
+	json.Unmarshal(j, &got)
+	if got.AI == nil || len(got.AI.Hints) != 3 || got.AI.Hints[0].VerdictDe != "passt nicht" || got.AI.Hints[0].PromptVersion != "ai-a2/v1" ||
+		got.AI.DisclaimerDe != assistant.DisclaimerDe {
+		t.Errorf("JSON AI = %+v", got.AI)
+	}
+	if _, err := r.PDF(PDFOptions{}); err != nil {
+		t.Errorf("text PDF with AI block: %v", err)
+	}
+
+	r2, _ := Build(visualScan(t), metas, t0)
+	b2, _ := r2.HTML()
+	j2, _ := r2.JSON()
+	if strings.Contains(string(b2), "KI-Hinweise") || strings.Contains(string(j2), "aiAssistant") {
+		t.Error("AI block without assistant")
 	}
 }

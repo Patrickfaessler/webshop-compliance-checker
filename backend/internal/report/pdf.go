@@ -210,6 +210,42 @@ func (r Report) PDF(opt PDFOptions) ([]byte, error) {
 		}
 	}
 
+	// AI-3b: AI hints, separate from the results
+	if v := r.aiView(); v != nil {
+		heading("KI-Hinweise")
+		pdf.SetFont("Helvetica", "B", 10)
+		pdf.MultiCell(width, 5, tr(v.Disclaimer+" Die KI ändert keine Ergebnisse und nicht die Punktzahl."), "", "L", false)
+		pdf.SetFont("Helvetica", "", 10)
+		if v.NoteDe != "" {
+			pdf.MultiCell(width, 5, tr(v.NoteDe), "", "L", false)
+		}
+		for _, g := range v.Groups {
+			line := strings.Join(g.LinesDe, " · ")
+			if g.OK > 0 {
+				line = strings.TrimPrefix(line+fmt.Sprintf(" · %d passen", g.OK), " · ")
+			}
+			pdf.SetFont("Helvetica", "B", 10)
+			pdf.MultiCell(width, 6, tr(g.NameDe), "", "L", false)
+			pdf.SetFont("Helvetica", "", 10)
+			pdf.MultiCell(width, 5, tr(line), "", "L", false)
+			for _, h := range g.Hints {
+				t := h.VerdictDe + ": "
+				if h.Text != "" {
+					t += "\u201e" + h.Text + "\u201c \u2013 "
+				}
+				t += h.ReasonDe
+				if h.MissingDe != "" {
+					t += " Fehlt: " + h.MissingDe + "."
+				}
+				if h.SuggestionDe != "" {
+					t += " Vorschlag: \u201e" + h.SuggestionDe + "\u201c"
+				}
+				pdf.MultiCell(width, 5, tr("\u2022 "+t), "", "L", false)
+				pdf.MultiCell(width, 5, tr("    Zitat: \u201e"+truncate(h.Quote, 120)+"\u201c \u00b7 "+h.URL), "", "L", false)
+			}
+		}
+	}
+
 	// findings
 	if ec := ElementCount(r.Findings); ec != len(r.Findings) { // RP-14
 		heading(fmt.Sprintf("Gefundene Probleme (%d Elemente, %d Fundstellen)", ec, len(r.Findings)))

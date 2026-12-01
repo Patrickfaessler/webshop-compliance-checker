@@ -39,6 +39,10 @@ th { background: var(--soft); }
 .sev-notice { background: var(--note-bg); color: var(--note-ink); }
 .st-passed { color: var(--pass-ink); font-weight: 600; }
 .st-failed { color: var(--fail-ink); font-weight: 600; }
+.ai-hints { list-style: none; padding: 0; }
+.ai-hints li { border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; margin: 8px 0; overflow-wrap: anywhere; }
+.ai-mismatch { background: var(--crit-bg); color: var(--crit-ink); }
+.ai-doubtful { background: var(--warn-bg); color: var(--warn-ink); }
 .toc { padding-left: 20px; }
 .toc li { overflow-wrap: anywhere; }
 .page { border-top: 2px solid var(--ink); padding-top: 8px; }
@@ -223,6 +227,22 @@ footer { margin-top: 40px; }
   </section>
   {{end}}
 </section>
+
+{{with .AI}}<section aria-labelledby="ki">
+  <h2 id="ki">KI-Hinweise</h2>
+  <p class="note"><strong>{{.Disclaimer}}</strong> Die KI prüft, was feste Regeln nicht können (z. B. ob ein Bildtext zum Bild passt). Sie ändert keine Ergebnisse und nicht die Punktzahl.</p>
+  {{if .NoteDe}}<p>{{.NoteDe}}</p>{{end}}
+  {{range .Groups}}<h3>{{.NameDe}}</h3>
+  <p class="loc">{{range $i, $l := .LinesDe}}{{if $i}} · {{end}}{{$l}}{{end}}{{if .OK}}{{if .LinesDe}} · {{end}}{{.OK}} passen{{end}}</p>
+  {{if .Hints}}<ul class="ai-hints">{{range .Hints}}<li>
+    <span class="badge {{.VerdictClass}}">{{.VerdictDe}}</span> {{if .Text}}<strong>„{{.Text}}“</strong>{{end}}
+    <p>{{.ReasonDe}}</p>
+    {{if .MissingDe}}<p>Fehlt: {{.MissingDe}}</p>{{end}}
+    {{if .SuggestionDe}}<p>Vorschlag: „{{.SuggestionDe}}“</p>{{end}}
+    <p class="loc">Zitat: „{{.Quote}}“ · {{.URL}}</p>
+  </li>{{end}}</ul>{{end}}
+  {{end}}
+</section>{{end}}
 </main>
 
 <footer>

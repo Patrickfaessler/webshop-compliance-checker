@@ -1,0 +1,175 @@
+package worker
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"reflect"
+	"strings"
+	"testing"
+
+	"compliancechecker/internal/assistant"
+	"compliancechecker/internal/crawler"
+	"compliancechecker/internal/llm"
+	"compliancechecker/internal/rules"
+	"compliancechecker/internal/rules/a2"
+	"compliancechecker/internal/rules/a6"
+	"compliancechecker/internal/scan"
+)
+
+const aiShop = `<html><body><img src="/m.jpg" alt="Bild"><a href="/x">Hier klicken</a></body></html>`
+
+// mismatchAll answers every item with "mismatch", quoting its text.
+func mismatchAll(req llm.Request) (string, error) {
+	var d struct {
+		Items []struct{ ID, Text string } `json:"items"`
+	}
+	json.Unmarshal([]byte(req.Data), &d)
+	var hs []map[string]string
+	for _, it := range d.Items {
+		hs = append(hs, map[string]string{"item": it.ID, "verdict": "mismatch", "quote": it.Text, "reason_de": "passt nicht"})
+	}
+	b, _ := json.Marshal(map[string]any{"hints": hs})
+	return string(b), nil
+}
+
+type fakeCropper struct{ pages []string }
+
+func (f *fakeCropper) Crops(_ context.Context, pages []string, sels map[string][]string) map[string][]byte {
+	f.pages = pages
+	out := map[string][]byte{}
+	for _, p := range pages {
+		for _, s := range sels[p] {
+			out[CropKey(p, s)] = []byte{0xff, 0xd8}
+		}
+	}
+	return out
+}
+
+func runAI(t *testing.T, on bool, c llm.Client, cr Cropper, files *rules.SiteFiles) scan.Scan {
+	t.Helper()
+	var released []string
+	src := fakeSource{pages: []rules.Page{page(aiShop)}}
+	r, st := newRunner(src, &released)
+	r.Rules = []rules.Rule{a6.New(), a2.New()}
+	r.LLM, r.Cropper = c, cr
+	if err := st.Create(scan.Scan{ID: "s1", Host: "shop.example", StartURL: "https://shop.example/",
+		Areas: []string{"accessibility"}, Status: scan.Queued, AIAssistant: on}); err != nil {
+		t.Fatal(err)
+	}
+	if files != nil {
+		r.Source = filesSource{src, *files}
+	}
+	r.Run(context.Background(), Job{ScanID: "s1"})
+	s, _ := st.Get("s1")
+	return s
+}
+
+type filesSource struct {
+	fakeSource
+	files rules.SiteFiles
+}
+
+func (f filesSource) Pages(ctx context.Context, u string, kb crawler.KeyboardOptions, p func(int, int)) (Crawled, error) {
+	c, err := f.fakeSource.Pages(ctx, u, kb, p)
+	c.Files = f.files
+	return c, err
+}
+
+// Spec: AI-3a, AI-T2 — score, rule results and findings are the same with and without the assistant.
+func TestAssistantDoesNotChangeResults(t *testing.T) {
+	without := runAI(t, false, nil, nil, nil)
+	f := &llm.Fake{Reply: mismatchAll}
+	with := runAI(t, true, f, &fakeCropper{}, nil)
+
+	if without.AI != nil {
+		t.Errorf("AI report without the switch: %+v", without.AI)
+	}
+	if with.AI == nil || len(with.AI.Hints) == 0 {
+		t.Fatalf("no hints with the assistant: %+v", with.AI)
+	}
+	if *with.Score != *without.Score || !reflect.DeepEqual(with.RuleResults, without.RuleResults) ||
+		!reflect.DeepEqual(with.Findings, without.Findings) {
+		t.Errorf("results changed:\nwith    %v %+v %+v\nwithout %v %+v %+v",
+			*with.Score, with.RuleResults, with.Findings, *without.Score, without.RuleResults, without.Findings)
+	}
+}
+
+// Spec: AI-4a, AI-4b — switch off or no client: no call, no report.
+func TestAssistantOffOrNoKey(t *testing.T) {
+	f := &llm.Fake{Reply: mismatchAll}
+	if s := runAI(t, false, f, nil, nil); s.AI != nil || len(f.Calls) != 0 {
+		t.Errorf("switch off: AI = %+v, calls = %d", s.AI, len(f.Calls))
+	}
+	if s := runAI(t, true, nil, nil, nil); s.AI != nil {
+		t.Errorf("no key: AI = %+v", s.AI)
+	}
+}
+
+// Spec: AI-5c — A2 pictures come from the cropper, per page.
+func TestAssistantUsesCrops(t *testing.T) {
+	cr := &fakeCropper{}
+	f := &llm.Fake{Reply: mismatchAll}
+	runAI(t, true, f, cr, nil)
+	if !reflect.DeepEqual(cr.pages, []string{"https://shop.example/"}) {
+		t.Errorf("cropped pages = %v", cr.pages)
+	}
+	var a2call bool
+	for _, c := range f.Calls {
+		if strings.HasPrefix(c.PromptVersion, "ai-a2/") && len(c.Images) == 1 {
+			a2call = true
+		}
+	}
+	if !a2call {
+		t.Error("no AI-A2 call with the picture")
+	}
+}
+
+// Spec: AI-4e — a TDM reservation in robots.txt: nothing is sent.
+func TestAssistantReservedSite(t *testing.T) {
+	f := &llm.Fake{Reply: mismatchAll}
+	files := rules.SiteFiles{Fetched: true, RobotsStatus: 200, RobotsTxt: "User-agent: GPTBot\nDisallow: /\nUser-agent: CCBot\nDisallow: /\nUser-agent: ClaudeBot\nDisallow: /\nUser-agent: Google-Extended\nDisallow: /\n"}
+	s := runAI(t, true, f, &fakeCropper{}, &files)
+	if s.AI == nil || s.AI.NoteDe != assistant.NoteReserved || len(f.Calls) != 0 {
+		t.Errorf("AI = %+v, calls = %d, want %q and no call", s.AI, len(f.Calls), assistant.NoteReserved)
+	}
+}
+
+// Spec: AI-5c — crops are cut from the screenshot in device pixels and scaled to the max side.
+func TestCropAll(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 2000, 1000)) // device scale 2 for a 1000 CSS px page
+	for y := 0; y < 1000; y++ {
+		for x := 0; x < 2000; x++ {
+			src.Set(x, y, color.White)
+		}
+	}
+	for y := 200; y < 600; y++ { // element at CSS 100,100 size 600x200 is red
+		for x := 200; x < 1400; x++ {
+			src.Set(x, y, color.RGBA{255, 0, 0, 255})
+		}
+	}
+	var buf bytes.Buffer
+	jpeg.Encode(&buf, src, nil)
+	c := crawler.Capture{Image: buf.Bytes(), Width: 1000, Height: 500, Placements: []crawler.Placement{
+		{Position: crawler.PosElement, Box: &crawler.Box{X: 100, Y: 100, Width: 600, Height: 200}},
+		{Position: crawler.PosElement, Box: &crawler.Box{X: 0, Y: 0, Width: 1, Height: 1}}, // tracking pixel
+		{Position: crawler.PosNotFound},
+	}}
+	got := cropAll(c, []string{"#big", "#pixel", "#gone"}, 512)
+	if len(got) != 1 || got["#big"] == nil {
+		t.Fatalf("crops = %d, want only #big", len(got))
+	}
+	img, err := jpeg.Decode(bytes.NewReader(got["#big"]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := img.Bounds(); b.Dx() != 512 || b.Dy() != 170 {
+		t.Errorf("size = %v, want 512x170", b)
+	}
+	if r, g, _, _ := img.At(256, 85).RGBA(); r>>8 < 200 || g>>8 > 60 {
+		t.Errorf("centre not red: %v", img.At(256, 85))
+	}
+}

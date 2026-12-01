@@ -184,6 +184,12 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 	return rules.Result{State: rules.Info, DecidedBy: by, NoteDe: summaryDe(sum, blocked, training), Info: rep}, nil
 }
 
+// Reserved reports whether an I1 result says the site reserves text and data mining in any form (summary other
+// than "kein Vorbehalt"). The AI assistant then sends nothing (AI-4e).
+func Reserved(res rules.Result) bool {
+	return res.State == rules.Info && res.NoteDe != summaryDe(SumNone, 0, 0)
+}
+
 func summaryDe(sum string, blocked, training int) string {
 	switch sum {
 	case SumMachine:

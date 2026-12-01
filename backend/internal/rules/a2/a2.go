@@ -22,6 +22,13 @@ var (
 	cameraAlt   = regexp.MustCompile(`(?i)^(img|dsc|dscn|image|photo|pic|bild|foto)[_\- ]?\d+$`)
 )
 
+// FileNameAlt reports whether a non-empty alt text is just a file or camera name (A2-3). The AI assistant skips
+// such texts because A2 already reports them (AI-1a).
+func FileNameAlt(alt string) bool {
+	alt = strings.TrimSpace(alt)
+	return alt != "" && (fileNameAlt.MatchString(alt) || cameraAlt.MatchString(alt))
+}
+
 type Rule struct{}
 
 func New() Rule { return Rule{} }
@@ -67,7 +74,7 @@ func fileNameFindings(p rules.Page) []rules.Finding {
 		}
 		alt, ok := domutil.Attr(n, "alt")
 		alt = strings.TrimSpace(alt)
-		if ok && alt != "" && (fileNameAlt.MatchString(alt) || cameraAlt.MatchString(alt)) {
+		if ok && FileNameAlt(alt) {
 			out = append(out, rules.Finding{
 				PageURL: p.URL, Selector: domutil.Selector(n), Snippet: domutil.OpeningTag(n), Sub: "filename-alt", Fix: fixFor(n, domutil.OpeningTag(n)),
 			})
