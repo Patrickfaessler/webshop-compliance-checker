@@ -1,10 +1,10 @@
 # Full stack on one server behind Traefik with Let's Encrypt (specs/07-architecture.md, DEP-1).
 #
-#   1. DNS: point check, teehaus, radwerk and seifen.<DOMAIN> (or *.<DOMAIN>) at the server.
+#   1. DNS: point check, teehaus, radwerk, seifen and roesterei.<DOMAIN> (or *.<DOMAIN>) at the server.
 #   2. deploy/.env: DOMAIN=example.org and ACME_EMAIL=you@example.org (see deploy/.env.example).
 #   3. docker compose -f deploy/docker-compose.server.yml up -d --build
 #
-# Result: https://check.<DOMAIN> (app, /api -> Go API) and https://{teehaus,radwerk,seifen}.<DOMAIN> (test shops).
+# Result: https://check.<DOMAIN> (app, /api -> Go API) and https://{teehaus,radwerk,seifen,roesterei}.<DOMAIN> (test shops).
 name: webshop-check
 
 services:
@@ -50,6 +50,8 @@ services:
       # Real client IP for rate limits comes from Traefik (C-RL-PROXY). Must match the network subnet below.
       TRUSTED_PROXIES: ${PROXY_SUBNET:-172.31.250.0/24}
       RATE_LIMIT_PER_HOUR: ${RATE_LIMIT_PER_HOUR:-3}
+      CRAWL_PARALLEL: ${CRAWL_PARALLEL:-2} # C-7b: tabs loading pages at once (1-4)
+      BOT_INFO_URL: ${BOT_INFO_URL:-https://check.${DOMAIN}/bot.html} # C-BOT: contact URL in the User-Agent
       # Never set ALLOW_LOOPBACK_TARGETS here (C-SSRF-DEV is for local testing only).
     labels:
       - traefik.enable=true
@@ -64,7 +66,7 @@ services:
     restart: unless-stopped
     labels:
       - traefik.enable=true
-      - traefik.http.routers.wc-shops.rule=Host(`teehaus.${DOMAIN}`) || Host(`radwerk.${DOMAIN}`) || Host(`seifen.${DOMAIN}`)
+      - traefik.http.routers.wc-shops.rule=Host(`teehaus.${DOMAIN}`) || Host(`radwerk.${DOMAIN}`) || Host(`seifen.${DOMAIN}`) || Host(`roesterei.${DOMAIN}`)
       - traefik.http.routers.wc-shops.entrypoints=websecure
       - traefik.http.routers.wc-shops.tls.certresolver=le
       - traefik.http.services.wc-shops.loadbalancer.server.port=80

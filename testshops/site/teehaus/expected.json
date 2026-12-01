@@ -9,6 +9,8 @@
     "A4": "passed",
     "A5": "passed",
     "A6": "passed",
+    "A7": "passed",
+    "I1": "info",
     "R1": "passed",
     "R2": "passed",
     "R5": "passed"
@@ -29,5 +31,5 @@
     "widerruf.html"
   ],
   "planted": [],
-  "note": "expected/expectedScore cover the implemented rules (A1-A6, R1, R2, R5). Other R-rule defects are planted and listed for later."
+  "note": "expected/expectedScore cover the implemented rules (A1-A7, R1, R2, R5). Other R-rule defects are planted and listed for later."
 }

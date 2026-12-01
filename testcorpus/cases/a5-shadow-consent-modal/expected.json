@@ -1,0 +1,1 @@
+{"spec": ["A5-6", "A5-11"], "kind": "clean", "source": "fieldtest-1 W2 + replay (only the consent dialog is probed: no false trap, but never passed)", "expect": {"A5": "not_assessable"}, "noteContains": {"A5": "Cookie-Banner"}}

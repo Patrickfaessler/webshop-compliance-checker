@@ -41,7 +41,7 @@ func (Rule) Meta() rules.Meta {
 // Check implements rules.Rule. Fully deterministic (decided_by: structural).
 func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 	res := rules.Result{DecidedBy: rules.DecidedStructural}
-
+	helpers := helperDocuments(in.Pages)
 	checked := 0
 	for _, p := range in.Pages {
 		htmlEl, ok := findHTMLElement(p.HTML)
@@ -51,12 +51,17 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 		checked++
 		lang, _ := attr(htmlEl, "lang")
 		if !valid(lang) {
-			res.Findings = append(res.Findings, rules.Finding{
+			f := rules.Finding{
 				PageURL:  p.URL,
 				Selector: "html",
 				Snippet:  openingTag(htmlEl),
-				Fix:      langFix(htmlEl),
-			})
+				Fix:      langFix(htmlEl, openingTag(htmlEl)),
+			}
+			if helpers[pageKey(p.URL)] { // W7 D9: the owner must find the popup file
+				f.Sub = "helper-document"
+				f.Fix.NoteDe = strings.TrimSpace(noteHelper + " " + f.Fix.NoteDe)
+			}
+			res.Findings = append(res.Findings, f)
 		}
 	}
 
@@ -123,13 +128,20 @@ func openingTag(n *html.Node) string {
 	return b.String()
 }
 
-// langFix suggests the lang attribute from the page text (spec A6 "Fix templates").
-func langFix(htmlEl *html.Node) *rules.Fix {
+// langOptions are the languages offered in the app (FX-2a): the EU languages most shops use first.
+var langOptions = []string{"de", "en", "fr", "it", "es", "nl", "pl", "cs", "da", "sv", "pt", "hu", "ro", "sl", "hr", "sk"}
+
+// langFix suggests the lang attribute from the page text (spec A6 "Fix templates"); the language is a select
+// parameter (FX-2), snippet the opening html tag ("Vorher", FX-1b).
+func langFix(htmlEl *html.Node, snippet string) *rules.Fix {
 	lang, sure := fixes.DetectLang(domutil.VisibleText(htmlEl))
-	f := &rules.Fix{TextDe: "Setze das Attribut lang im html-Element."}
+	note := ""
 	if !sure {
-		lang, f.NoteDe = "de", "Sprache bitte anpassen."
+		lang, note = "de", "Sprache bitte anpassen."
 	}
-	f.Code = fixes.Fill(`<html lang="{{lang}}">`, map[string]string{"lang": lang})
-	return f
+	return fixes.FromTemplate(rules.FixTemplate{
+		TextDe: "Setze das Attribut lang im html-Element.", Code: `<html lang="{{lang}}">`,
+		After:  fixes.SetAttr(snippet, "lang", "{{lang}}"),
+		Params: []rules.FixParam{{Name: "lang", Kind: "select", LabelDe: "Sprache der Seite", Value: lang, Options: langOptions, Check: "lang"}},
+	}, note, nil)
 }

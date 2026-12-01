@@ -1,0 +1,1 @@
+{ "spec": ["A1-6"], "kind": "clean", "source": "W7 D4 (a ::before behind the text keeps axe incomplete: not assessable, never failed)", "expect": { "A1": "not_assessable" }, "noteContains": { "A1": "Pseudo-Elemente" } }

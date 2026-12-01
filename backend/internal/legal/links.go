@@ -46,7 +46,9 @@ func FindAllLinked(in rules.Input, kind lexicon.Kind) []Link {
 			c := cand{rank: [3]int{boolInt(!a.chrome), m.loose, m.generic}, order: order, link: Link{Found: true, Href: a.href}}
 			order++
 			if !a.modal {
-				if i := pageIndex(in.Pages, a.href); i >= 0 {
+				// C-6c: a target that was almost empty after loading counts as not loaded (rules say "nicht
+				// prüfbar", never "fehlt")
+				if i := pageIndex(in.Pages, a.href); i >= 0 && !in.Pages[i].Empty {
 					c.link.Loaded, c.link.Page = true, &in.Pages[i]
 				}
 			}
@@ -56,6 +58,9 @@ func FindAllLinked(in rules.Input, kind lexicon.Kind) []Link {
 	if len(cands) == 0 {
 		for i, p := range in.Pages {
 			if u, err := url.Parse(p.URL); err == nil && (pathMatches(kind, u.Path) || headingMatches(kind, p)) {
+				if p.Empty { // C-6c
+					return []Link{{Found: true, Href: p.URL}}
+				}
 				return []Link{{Found: true, Href: p.URL, Loaded: true, Page: &in.Pages[i]}}
 			}
 		}

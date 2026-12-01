@@ -9,6 +9,7 @@ import (
 	"golang.org/x/net/html"
 
 	"compliancechecker/internal/domutil"
+	"compliancechecker/internal/fixes"
 	"compliancechecker/internal/rules"
 )
 
@@ -67,7 +68,7 @@ func hasHTMLElement(doc *html.Node) bool {
 func checkPage(p rules.Page, doc *html.Node) []rules.Finding {
 	var hs []heading
 	domutil.Walk(doc, func(n *html.Node) bool {
-		if n.Type == html.ElementNode && domutil.Hidden(n) {
+		if n.Type == html.ElementNode && domutil.NotRendered(n) { // W1: hidden headings are not in the outline
 			return false
 		}
 		if lvl, ok := level(n); ok {
@@ -86,17 +87,31 @@ func checkPage(p rules.Page, doc *html.Node) []rules.Finding {
 		if h.level == 1 {
 			h1s++
 			if h1s > 1 {
-				add(h.node, "multi-h1", &rules.Fix{TextDe: "Behalte nur eine <h1> und mache die anderen zu <h2>."})
+				add(h.node, "multi-h1", &rules.Fix{TextDe: "Behalte nur eine <h1> und mache die anderen zu <h2>.",
+					After: fixes.RenameHeading(domutil.OpeningTag(h.node), 2)}) // FX-1b
 			}
 		}
 		if i > 0 && h.level > hs[i-1].level+1 {
-			add(h.node, "skipped-level", &rules.Fix{TextDe: "Ändere <h" + strconv.Itoa(h.level) + "> zu <h" + strconv.Itoa(hs[i-1].level+1) + ">."})
+			add(h.node, "skipped-level", &rules.Fix{TextDe: "Ändere <h" + strconv.Itoa(h.level) + "> zu <h" + strconv.Itoa(hs[i-1].level+1) + ">.",
+				After: fixes.RenameHeading(domutil.OpeningTag(h.node), hs[i-1].level+1)}) // FX-1b
 		}
 		if isEmpty(h.node) {
 			add(h.node, "empty", &rules.Fix{TextDe: "Gib der Überschrift einen Text oder entferne das leere Element."})
 		}
 	}
 	if h1s == 0 {
+		// W5: a visible h1 hidden from screen readers is the real defect; "no h1" would send the owner looking for
+		// a heading they can see
+		if h := ariaHiddenH1(doc); h != nil {
+			tag := domutil.OpeningTag(h)
+			return append(out, rules.Finding{
+				PageURL: p.URL, Selector: domutil.Selector(h), Snippet: tag, Sub: "h1-aria-hidden",
+				Fix: &rules.Fix{
+					TextDe: "Die Hauptüberschrift ist sichtbar, aber mit aria-hidden für Screenreader ausgeblendet. Entferne aria-hidden=\"true\" von der Überschrift (und ihren übergeordneten Elementen).",
+					Code:   tag, After: fixes.RemoveAttr(tag, "aria-hidden"),
+				},
+			})
+		}
 		out = append(out, rules.Finding{
 			PageURL: p.URL, Selector: "html", Snippet: "Keine h1-Überschrift gefunden", Sub: "no-h1",
 			Fix: &rules.Fix{TextDe: "Füge genau eine <h1> mit dem Seitentitel hinzu."},
@@ -142,4 +157,20 @@ func isEmpty(n *html.Node) bool {
 		return true
 	})
 	return !hasAlt
+}
+
+// ariaHiddenH1 is the first h1 (or role=heading aria-level=1) that is shown on screen but aria-hidden.
+func ariaHiddenH1(doc *html.Node) *html.Node {
+	var found *html.Node
+	domutil.Walk(doc, func(n *html.Node) bool {
+		if found != nil {
+			return false
+		}
+		if lvl, ok := level(n); ok && lvl == 1 && domutil.ShownButAriaHidden(n) {
+			found = n
+			return false
+		}
+		return true
+	})
+	return found
 }

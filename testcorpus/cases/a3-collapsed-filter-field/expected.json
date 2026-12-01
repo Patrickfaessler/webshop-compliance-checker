@@ -1,0 +1,1 @@
+{ "spec": ["A3-1"], "kind": "defect", "source": "fieldtest-1 W1 (hidden but openable fields stay judged)", "expect": { "A3": "failed" } }

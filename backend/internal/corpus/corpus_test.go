@@ -8,9 +8,11 @@ package corpus
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,6 +24,7 @@ import (
 	"compliancechecker/internal/rules/a4"
 	"compliancechecker/internal/rules/a5"
 	"compliancechecker/internal/rules/a6"
+	"compliancechecker/internal/rules/a7"
 	"compliancechecker/internal/rules/r1"
 	"compliancechecker/internal/rules/r2"
 	"compliancechecker/internal/rules/r5"
@@ -33,11 +36,18 @@ type expected struct {
 	Spec   []string          `json:"spec"`
 	Kind   string            `json:"kind"` // "defect" or "clean"
 	Expect map[string]string `json:"expect"`
+	// NoteNotContains: rule ID → text the rule's NoteDe must not contain (a wrong note is a false alarm too).
+	NoteNotContains map[string]string `json:"noteNotContains"`
+	// NoteContains: rule ID → text the rule's NoteDe must contain (e.g. why a rule is not assessable).
+	NoteContains map[string]string `json:"noteContains"`
+	// Pending marks a case written before its fix (T-4e, red first): a mismatch is logged, not failed, and a
+	// pending case that already matches fails so the marker gets removed together with the fix.
+	Pending string `json:"pending"`
 }
 
 // allRules lists the rules the corpus can run. Add each new rule here.
 func allRules() map[string]rules.Rule {
-	list := []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), r1.New(), r2.New(), r5.New()}
+	list := []rules.Rule{a1.New(), a2.New(), a3.New(), a4.New(), a5.New(), a6.New(), a7.New(), r1.New(), r2.New(), r5.New()}
 	m := make(map[string]rules.Rule, len(list))
 	for _, r := range list {
 		m[r.Meta().ID] = r
@@ -46,7 +56,7 @@ func allRules() map[string]rules.Rule {
 }
 
 // needsBrowser lists rules that cannot be judged without a browser (axe-core run or keyboard probe, A5).
-var needsBrowser = map[string]bool{"A1": true, "A2": true, "A3": true, "A5": true}
+var needsBrowser = map[string]bool{"A1": true, "A2": true, "A3": true, "A5": true, "A7": true}
 
 type stats struct{ planted, found, clean, falseAlarms int }
 
@@ -129,8 +139,25 @@ func TestCorpus(t *testing.T) {
 						st.falseAlarms++
 					}
 				}
+				var bad []string
 				if string(res.State) != want {
-					t.Errorf("%s: state = %s, want %s (spec %v, findings %+v)", id, res.State, want, exp.Spec, res.Findings)
+					bad = append(bad, fmt.Sprintf("%s: state = %s, want %s (spec %v, findings %+v)", id, res.State, want, exp.Spec, res.Findings))
+				}
+				if want := exp.NoteContains[id]; want != "" && !strings.Contains(res.NoteDe, want) {
+					bad = append(bad, fmt.Sprintf("%s: note %q lacks %q", id, res.NoteDe, want))
+				}
+				if no := exp.NoteNotContains[id]; no != "" && strings.Contains(res.NoteDe, no) {
+					bad = append(bad, fmt.Sprintf("%s: note %q contains %q", id, res.NoteDe, no))
+				}
+				switch {
+				case exp.Pending != "" && len(bad) > 0:
+					t.Logf("pending (%s): %s", exp.Pending, strings.Join(bad, "; "))
+				case exp.Pending != "":
+					t.Errorf("%s: case passes now, remove \"pending\": %q from expected.json", id, exp.Pending)
+				default:
+					for _, b := range bad {
+						t.Error(b)
+					}
 				}
 			}
 		})

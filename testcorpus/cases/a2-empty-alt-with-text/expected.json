@@ -1,0 +1,1 @@
+{ "spec": ["A2-4", "A7-5"], "kind": "clean", "source": "fieldtest-1 W3", "expect": { "A2": "passed", "A7": "passed" } }

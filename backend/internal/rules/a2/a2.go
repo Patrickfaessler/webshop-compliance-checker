@@ -42,9 +42,9 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 			docs[p.URL] = domutil.Parse(p.HTML)
 		}
 		if t := fixes.Tag(n.HTML); t != nil && domutil.IsElement(t, "svg") {
-			return svgFix()
+			return svgFix(n.HTML)
 		}
-		return fixFor(imgBySrc(docs[p.URL], n.HTML))
+		return fixFor(imgBySrc(docs[p.URL], n.HTML), n.HTML)
 	})
 	for _, p := range in.Pages {
 		res.Findings = append(res.Findings, fileNameFindings(p)...)
@@ -62,11 +62,14 @@ func fileNameFindings(p rules.Page) []rules.Finding {
 		if !domutil.IsElement(n, "img") {
 			return true
 		}
+		if domutil.NotRendered(n) { // W1
+			return false
+		}
 		alt, ok := domutil.Attr(n, "alt")
 		alt = strings.TrimSpace(alt)
 		if ok && alt != "" && (fileNameAlt.MatchString(alt) || cameraAlt.MatchString(alt)) {
 			out = append(out, rules.Finding{
-				PageURL: p.URL, Selector: domutil.Selector(n), Snippet: domutil.OpeningTag(n), Sub: "filename-alt", Fix: fixFor(n),
+				PageURL: p.URL, Selector: domutil.Selector(n), Snippet: domutil.OpeningTag(n), Sub: "filename-alt", Fix: fixFor(n, domutil.OpeningTag(n)),
 			})
 		}
 		return true

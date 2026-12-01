@@ -1,0 +1,1 @@
+{"spec": ["A7-1"], "kind": "defect", "source": "fieldtest-1 review (slider arrow link without content), W7 D7", "expect": {"A7": "failed"}}

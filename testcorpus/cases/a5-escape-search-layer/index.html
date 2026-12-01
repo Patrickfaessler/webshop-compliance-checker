@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Teeladen – Suche</title></head>
+<body>
+<header>
+  <a href="/">Teeladen</a>
+  <button id="open" type="button">Suche</button>
+  <!-- search layer open on load: Tab stays inside, Escape closes it (W7 D5, A5-10) -->
+  <div id="layer" role="search">
+    <input id="q" type="search" aria-label="Suchbegriff">
+    <button id="go" type="submit">Suchen</button>
+  </div>
+</header>
+<main><h1>Grüner Tee</h1><p>Frisch aus der neuen Ernte.</p><a href="/sencha">Sencha ansehen</a></main>
+<script>
+  const L = document.getElementById('layer'), q = document.getElementById('q'), go = document.getElementById('go');
+  L.addEventListener('keydown', e => {
+    if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === q ? go : q).focus(); }
+    if (e.key === 'Escape') { L.hidden = true; document.getElementById('open').focus(); }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "company": "Nebelhorn Röstwerk GmbH",
+  "owner": "Geschäftsführerin: Mira Beispielhofer",
+  "street": "Röstergasse 7",
+  "city": "6020 Innsbruck",
+  "country": "Österreich",
+  "emailUser": "kontakt",
+  "emailDomain": "nebelhorn-roesterei.example",
+  "phone": "+43 512 000000",
+  "vat": "ATU12345675",
+  "register": "FN 512345k, Landesgericht Innsbruck",
+  "authority": "Bezirkshauptmannschaft Innsbruck"
+}

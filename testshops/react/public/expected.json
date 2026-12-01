@@ -1,0 +1,111 @@
+{
+  "shop": "Kaffeerösterei Nebelhorn",
+  "startPath": "roesterei/",
+  "kind": "react-spa",
+  "expected": {
+    "A1": "failed",
+    "A2": "failed",
+    "A3": "failed",
+    "A4": "passed",
+    "A5": "failed",
+    "A6": "passed",
+    "A7": "failed",
+    "I1": "info",
+    "R1": "passed",
+    "R2": "passed",
+    "R5": "passed"
+  },
+  "expectedScore": 45,
+  "pages": [
+    "index.html",
+    "kategorie/bohnen",
+    "kategorie/espresso",
+    "produkt/aethiopien-yirgacheffe",
+    "produkt/kolumbien-huila",
+    "produkt/guatemala-antigua",
+    "produkt/espresso-nebelhorn",
+    "produkt/espresso-dolomiti",
+    "produkt/decaf-nachtwache",
+    "warenkorb",
+    "kasse",
+    "impressum",
+    "datenschutz",
+    "agb",
+    "ruecksendung",
+    "ueber-uns"
+  ],
+  "planted": [
+    {
+      "page": "produkt/* (Lagerbestand < 5)",
+      "rule": "A1",
+      "what": "Hinweis „Nur noch n Stück verfügbar“ in #9b9b9b auf #f4f4f4 (≈ 2,5:1), erst nach dem Laden der Produktdaten gerendert"
+    },
+    {
+      "page": "produkt/*",
+      "rule": "A2, A7",
+      "what": "Galerie-Vorschaubilder ohne alt in Buttons ohne Text (A7 seit W7 D7: Button ohne Namen)"
+    },
+    {
+      "page": "produkt/*",
+      "rule": "A3",
+      "what": "Mengenfeld ohne Label, nur ein div „Menge“ daneben"
+    },
+    {
+      "page": "alle Seiten",
+      "rule": "A5",
+      "what": "Cookie-Dialog: „Einstellungen“ ohne Fokus-Stil (outline: none)"
+    },
+    {
+      "page": "alle Seiten",
+      "rule": "A5",
+      "what": "Warenkorb-Link im Header ohne Fokus-Stil (wird nicht geprüft, solange der modale Cookie-Dialog offen ist, A5 Logik 6)"
+    },
+    {
+      "page": "produkt/*",
+      "rule": "A5",
+      "what": "„In den Warenkorb“ ist ein div mit React-onClick; React hängt den Listener an #root, eine Prüfung pro Element findet ihn nicht"
+    },
+    {
+      "page": "index.html",
+      "rule": "A5",
+      "what": "Kachel „Zubehör“ ist ein div mit React-onClick (wie oben)"
+    },
+    {
+      "page": "index.html",
+      "rule": "C-2",
+      "what": "kategorie/zubehoer und produkt/handmuehle-gipfel sind nur per JavaScript-Navigation erreichbar: ein Link-Crawler findet sie nicht (erwartet, nicht in pages)"
+    },
+    {
+      "page": "alle Seiten",
+      "rule": "R3",
+      "what": "Cookie-Dialog ohne Ablehnen auf erster Ebene, nur „Alle akzeptieren“ und „Einstellungen“; Statistik und Marketing vorausgewählt"
+    },
+    {
+      "page": "alle Seiten",
+      "rule": "R4",
+      "what": "vor jeder Einwilligung: Cookies _ga und _fbp, localStorage nebel_visitor_id, Skript stats.nebel-tracker.example, Pixel pixel.nebel-tracker.example (.example, lädt nie)"
+    },
+    {
+      "page": "kasse",
+      "rule": "R6",
+      "what": "mehrstufige Kasse in React-State auf einer URL, letzter Button „Kauf abschließen“"
+    },
+    {
+      "page": "ruecksendung",
+      "rule": "R7",
+      "what": "Widerrufsfunktion heißt nur „Rücksendung“ mit Button „Absenden“, kein „Vertrag widerrufen“"
+    }
+  ],
+  "traps": [
+    "Kein Inhalt im HTML: alles wird per React gerendert, Produkte und Impressum kommen nach 700 ms aus data/*.json",
+    "<html> hat im HTML kein lang, die App setzt lang=\"de\" zur Laufzeit (A6 muss das gerenderte DOM lesen)",
+    "Datenschutz ist ein nachgeladener Code-Chunk (React.lazy)",
+    "Impressum: E-Mail als „kontakt (at) …“ geschrieben, Daten nachgeladen",
+    "AGB und Widerrufsbelehrung auf einer Seite über einen kombinierten Footer-Link",
+    "Sortier-Links ?sort=name / ?sort=preis auf Kategorieseiten (gleiche Seite, andere Reihenfolge)",
+    "Sprungmarke #bewertungen auf Produktseiten",
+    "versteckte h5 auf ueber-uns (hidden, muss von A4 ignoriert werden)",
+    "modaler Cookie-Dialog (aria-modal) ist bei jedem Laden offen, fixiert am unteren Rand"
+  ],
+  "note": "expected/expectedScore are the correct results for the implemented rules (A1-A6, R1, R2, R5), checked with the data delay set to 0 and, since C-1a, with the real 700 ms delay. knownGaps lists where today's scanner differs and why; the e2e test logs those instead of failing. Remove an entry once it is fixed. Also not detected yet (no rule state change): the React onClick divs (A5 not-focusable). Source: testshops/react (npm run build). R3, R4, R6, R7 defects are planted for later."
+}

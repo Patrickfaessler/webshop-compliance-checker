@@ -66,7 +66,7 @@ printed from the same HTML (ADR-7). It builds on the JSON report (`internal/repo
   (`#m-<n>`); the target is highlighted with CSS `:target`.
 - **RP-9 Accessible report (N7).** Real headings in order, contrast ≥ 4.5:1, every frame has a text label
   ("Fundstelle 3: …"), visible keyboard focus, screenshots have alt text naming the page and the number of marks.
-  The report must pass our own rules A1–A6 (self-scan test).
+  The report must pass our own rules A1–A7 (self-scan test).
 
 ## PDF (RP-10 … RP-11)
 
@@ -83,6 +83,19 @@ printed from the same HTML (ADR-7). It builds on the JSON report (`internal/repo
   `<pre><code>` (escaped) and the note (F8, D-3). The JSON report has `explanationDe` and `fix`
   (`origin`, `textDe`, `code`, `noteDe`) per finding (additive, `version` stays 1). The fpdf fallback prints
   "Vorschlag: …" and the code line.
+
+## Repeated elements (RP-14, field test 2026-11-28)
+
+- **RP-14** The same element on many pages (header search field, footer links, cookie banner) produced up to 48 identical
+  findings per shop. Findings with the same rule, sub-rule, selector and snippet on several pages are shown as **one card**
+  "auf N Seiten" with the list of pages (collapsed after 5); its mark is shown on the first page in crawl order only.
+  - The summary counts both: "148 Elemente, 193 Fundstellen".
+  - JSON and API keep every finding and add `group` (same id for all members) so nothing is lost.
+  - Score unchanged: it depends on rule states (S-1), not on finding counts.
+  - Acceptance: a test shop with the same unlabelled search field on every page shows one A3 card listing all pages.
+  - *Implemented 2026-11-28:* `scan.AssignGroups` (worker, leader = earliest page in crawl order); HTML card with the
+    first 5 pages and the rest in `<details>`; text PDF prints the leader with "Gleiches Element auf N Seiten"; JSON
+    report and API `group`; the app shows one tile "Gleiches Element auf N Seiten" and the title with both counts.
 
 ## Rendering limits (RP-12)
 

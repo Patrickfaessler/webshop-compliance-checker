@@ -21,16 +21,14 @@ func main() {
 	if len(os.Args) > 1 {
 		out = os.Args[1]
 	}
-	if err := os.RemoveAll(out); err != nil {
-		log.Fatal(err)
-	}
 	all := shops()
+	must(clean(out))
 	for _, s := range all {
 		if err := writeShop(filepath.Join(out, s.Slug), s); err != nil {
 			log.Fatal(err)
 		}
 	}
-	must(os.WriteFile(filepath.Join(out, "index.html"), []byte(overview(all)), 0o644))
+	must(os.WriteFile(filepath.Join(out, "index.html"), []byte(overview(append(all, builtElsewhere(out)...))), 0o644))
 	must(os.WriteFile(filepath.Join(out, ".nojekyll"), nil, 0o644)) // serve files as they are
 	log.Printf("wrote %d shops to %s", len(all), out)
 }
@@ -169,8 +167,8 @@ func layout(s Shop, p page) string {
 	if d.WithdrawalFunction {
 		b.WriteString(`    <a href="widerruf.html#formular" class="withdraw">Vertrag widerrufen</a>` + "\n") // R7
 	}
-	fmt.Fprintf(&b, `  </nav>
-  <p>© 2026 %s</p>
+	b.WriteString("  </nav>\n" + social(d.IconOnlySocial))
+	fmt.Fprintf(&b, `  <p>© 2026 %s</p>
 </footer>
 <script>
   document.querySelectorAll('[data-cookie]').forEach(function (b) {
@@ -292,6 +290,23 @@ func cartBody(s Shop) string {
 <p>Zwischensumme: %s, zzgl. 4,90 € Versand.</p>
 <p><a class="button" href="kasse.html">Zur Kasse</a></p>
 %s`, e(p.Name), e(p.Price), second, e(p.Price), voucher(s))
+}
+
+// social is the footer's row of social media links. With the planted A7 defect the links are bare icons without a
+// name; otherwise each carries an aria-label.
+func social(iconOnly bool) string {
+	const icon = `<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><circle cx="10" cy="10" r="8"/></svg>`
+	var b strings.Builder
+	b.WriteString(`  <p class="social">`)
+	for _, n := range []struct{ name, url string }{{"Instagram", "https://www.instagram.com/"}, {"Facebook", "https://www.facebook.com/"}} {
+		label := ` aria-label="` + n.name + `"`
+		if iconOnly {
+			label = "" // A7: no name for screen readers
+		}
+		fmt.Fprintf(&b, `<a href="%s"%s>%s</a> `, n.url, label, icon)
+	}
+	b.WriteString("</p>\n")
+	return b.String()
 }
 
 // voucher is the cart's voucher control: a real button, or the planted A5 defect (div with onclick).
@@ -521,6 +536,9 @@ func expected(s Shop, pages []page) Expected {
 	if d.ClickableDivOnCart {
 		add("warenkorb.html", "A5", "„Gutschein einlösen“ ist ein div mit onclick, nicht per Tastatur bedienbar")
 	}
+	if d.IconOnlySocial {
+		add("alle Seiten", "A7", "Social-Media-Links im Footer sind nur Symbole ohne Namen")
+	}
 	if d.ImpressumNoEmail {
 		add("impressum.html", "R1", "E-Mail-Adresse fehlt")
 	}
@@ -554,7 +572,7 @@ func expected(s Shop, pages []page) Expected {
 	return Expected{
 		Shop: s.Name, StartPath: s.Slug + "/", Kind: s.Kind, Expected: s.Expected, ExpectedScore: s.ExpectedScore,
 		Pages: files, Planted: pl,
-		Note: "expected/expectedScore cover the implemented rules (A1-A6, R1, R2, R5). Other R-rule defects are planted and listed for later.",
+		Note: "expected/expectedScore cover the implemented rules (A1-A7, R1, R2, R5). Other R-rule defects are planted and listed for later.",
 	}
 }
 
@@ -578,15 +596,15 @@ func overview(all []Shop) string {
 </head>
 <body>
 <h1>Testshops für den Webshop-Check</h1>
-<p>Drei <strong>fiktive</strong> Webshops mit absichtlich eingebauten Fehlern, zum Testen des Webshop-Checks (Software-Praktikum WS 2026/27, Gruppe 9). Es gibt keine echten Produkte, nichts kann bestellt werden, alle Firmendaten sind erfunden.</p>
+<p><strong>Fiktive</strong> Webshops mit absichtlich eingebauten Fehlern, zum Testen des Webshop-Checks (Software-Praktikum WS 2026/27, Gruppe 9). Es gibt keine echten Produkte, nichts kann bestellt werden, alle Firmendaten sind erfunden.</p>
 <p>Zum Testen die Adresse eines Shops kopieren und im Webshop-Check prüfen lassen. Die erwarteten Ergebnisse stehen in der Tabelle und in der Datei <code>expected.json</code> jedes Shops.</p>
 <table>
-  <thead><tr><th scope="col">Shop</th><th scope="col">Art</th><th scope="col">Erwartet (A1–A6, R1, R2, R5)</th><th scope="col">Erwarteter Score</th></tr></thead>
+  <thead><tr><th scope="col">Shop</th><th scope="col">Art</th><th scope="col">Erwartet (A1–A7, R1, R2, R5)</th><th scope="col">Erwarteter Score</th></tr></thead>
   <tbody>
 `)
 	for _, s := range all {
 		var parts []string
-		for _, r := range []string{"A1", "A2", "A3", "A4", "A5", "A6", "R1", "R2", "R5"} {
+		for _, r := range []string{"A1", "A2", "A3", "A4", "A5", "A6", "A7", "R1", "R2", "R5"} {
 			state := "bestanden"
 			if s.Expected[r] == "failed" {
 				state = "nicht bestanden"
@@ -605,6 +623,59 @@ func overview(all []Shop) string {
 	return b.String()
 }
 
+// external are the shop folders in site/ that other builds write (slug → source). The generator keeps them and lists
+// them on the overview; everything else in site/ is its own output and is deleted before writing, so a renamed or
+// removed shop never stays behind (T-3).
+var external = map[string]string{"roesterei": "testshops/react (npm run build)"}
+
+// clean deletes everything in out except the external shop folders.
+func clean(out string) error {
+	entries, err := os.ReadDir(out)
+	if os.IsNotExist(err) {
+		return os.MkdirAll(out, 0o755)
+	}
+	if err != nil {
+		return err
+	}
+	for _, en := range entries {
+		if _, keep := external[en.Name()]; keep && en.IsDir() {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(out, en.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// builtElsewhere reads the expected.json of the external shops that have been built, so the overview lists them too.
+func builtElsewhere(out string) []Shop {
+	var slugs []string
+	for slug := range external {
+		slugs = append(slugs, slug)
+	}
+	sort.Strings(slugs)
+	var extra []Shop
+	for _, slug := range slugs {
+		p := filepath.Join(out, slug, "expected.json")
+		raw, err := os.ReadFile(p)
+		if os.IsNotExist(err) {
+			log.Printf("%s not built yet (%s); not on the overview", slug, external[slug])
+			continue
+		}
+		must(err)
+		var x struct {
+			Shop          string            `json:"shop"`
+			Kind          string            `json:"kind"`
+			Expected      map[string]string `json:"expected"`
+			ExpectedScore int               `json:"expectedScore"`
+		}
+		must(json.Unmarshal(raw, &x))
+		extra = append(extra, Shop{Slug: slug, Name: x.Shop, Kind: x.Kind, Expected: x.Expected, ExpectedScore: x.ExpectedScore})
+	}
+	return extra
+}
+
 func kindDe(k string) string {
 	switch k {
 	case "exemplary":
@@ -613,6 +684,8 @@ func kindDe(k string) string {
 		return "viele Fehler auf vielen Seiten"
 	case "mixed":
 		return "gemischt, einzelne versteckte Fehler"
+	case "react-spa":
+		return "React-App (Single-Page), Inhalte erst im Browser gerendert, Fehler und Crawler-Fallen"
 	}
 	return k
 }

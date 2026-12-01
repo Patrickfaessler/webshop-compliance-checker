@@ -35,3 +35,15 @@ func TestA6FixIgnoresScripts(t *testing.T) {
 		t.Errorf("fix = %+v, want lang de without note", f)
 	}
 }
+
+// Spec: FX-1b, FX-2a — the language is a select parameter; "Nachher" is the html tag with lang.
+func TestA6FixTemplate(t *testing.T) {
+	el, _ := findHTMLElement(`<html class="no-js"><body><p>Willkommen in unserem Teeladen, hier finden Sie Tee und Zubehör.</p></body></html>`)
+	f := langFix(el, openingTag(el))
+	if f.Template == nil || f.Template.Params[0].Kind != "select" || len(f.Template.Params[0].Options) < 5 {
+		t.Fatalf("template = %+v", f.Template)
+	}
+	if f.After != `<html class="no-js" lang="de">` {
+		t.Errorf("after = %q", f.After)
+	}
+}

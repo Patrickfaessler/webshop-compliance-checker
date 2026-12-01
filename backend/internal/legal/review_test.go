@@ -116,4 +116,19 @@ func TestEmbedded(t *testing.T) {
 	if Embedded(rules.Page{HTML: `<body><main><h1>Datenschutz</h1></main><footer><iframe src="map"></iframe></footer></body>`}) {
 		t.Error("footer iframe is not the legal text")
 	}
+	// Spec: R1-11/R2-8 (fieldtest-1 W6) — tracking pixels cannot hold the legal text
+	for _, f := range []string{
+		`<iframe src="/web-pixels" style="display:none"></iframe>`,
+		`<iframe src="/web-pixels" width="0" height="0"></iframe>`,
+		`<iframe src="/px" style="width: 1px; height: 1px; position:absolute"></iframe>`,
+		`<iframe src="/px" data-wcc-hidden="1"></iframe>`,
+		`<div hidden><iframe src="/px"></iframe></div>`,
+	} {
+		if Embedded(rules.Page{HTML: `<body><main><h1>AGB</h1>` + f + `</main></body>`}) {
+			t.Errorf("pixel iframe counted as embedded text: %s", f)
+		}
+	}
+	if !Embedded(rules.Page{HTML: `<body><main><iframe src="https://legal.example/agb" width="100%" height="800"></iframe></main></body>`}) {
+		t.Error("sized iframe not seen")
+	}
 }
