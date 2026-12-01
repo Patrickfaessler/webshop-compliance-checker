@@ -73,7 +73,8 @@ class _ResultPageState extends State<ResultPage> {
         _findings = f ?? _findings;
         _error = null;
       });
-      if (s.isFinished) {
+      // AI-4c: the result is shown at once; keep polling while the AI hints are still being made
+      if (s.isFinished && s.ai?.status != 'running') {
         _timer?.cancel();
       } else {
         _timer ??= Timer.periodic(widget.pollInterval, (_) => _load());
@@ -241,6 +242,7 @@ class _ResultPageState extends State<ResultPage> {
                   ? 1
                   : f.findings.where((y) => y.group == x.group).length),
       ],
+      if (s.ai != null) AiBlock(report: s.ai!), // AI-3b: below the results
       const SizedBox(height: 32),
       Text(s.disclaimerDe ?? disclaimerDe, style: theme.textTheme.bodySmall),
     ];
@@ -516,5 +518,87 @@ class _FindingTile extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The block "KI-Hinweise" (specs/13-ai-assistant.md AI-3b, AI-3c): per check what was checked, the hints that do
+/// not fit ("passt" is only counted), each with its quote.
+class AiBlock extends StatelessWidget {
+  const AiBlock({super.key, required this.report});
+
+  final AiReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('KI-Hinweise', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text(report.disclaimerDe,
+              style: const TextStyle(fontWeight: FontWeight.bold)),
+          const Text(
+              'Die KI ändert keine Ergebnisse und nicht die Punktzahl.'),
+          if (report.status == 'running') ...[
+            const SizedBox(height: 8),
+            const LinearProgressIndicator(),
+          ],
+          if (report.noteDe != null && report.noteDe!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(report.noteDe!),
+          ] else if (report.status == 'error') ...[
+            const SizedBox(height: 4),
+            const Text(
+                'Die KI-Auswertung ist fehlgeschlagen. Die Prüfergebnisse oben sind davon nicht betroffen.'),
+          ],
+          for (final c in report.checks) ..._check(context, c),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _check(BuildContext context, AiCheck c) {
+    final theme = Theme.of(context);
+    final hints = report.hints.where((h) => h.check == c.check).toList();
+    final ok = hints.where((h) => h.verdict == 'ok').length;
+    final line = [
+      if (c.linesDe.isNotEmpty) c.linesDe,
+      if (ok > 0) '$ok passen',
+    ].join(' · ');
+    final shown = hints.where((h) => h.verdict != 'ok');
+    if (line.isEmpty && shown.isEmpty) return const [];
+    return [
+      const SizedBox(height: 12),
+      Text(c.checkNameDe, style: theme.textTheme.titleMedium),
+      if (line.isNotEmpty) Text(line, style: theme.textTheme.bodySmall),
+      for (final h in shown)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                    h.text == null || h.text!.isEmpty
+                        ? h.verdictDe
+                        : '${h.verdictDe}: „${h.text}“',
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text(h.reasonDe),
+                if (h.missingDe.isNotEmpty)
+                  Text('Fehlt: ${h.missingDe.join(', ')}'),
+                if (h.suggestionDe != null && h.suggestionDe!.isNotEmpty)
+                  SelectableText('Vorschlag: „${h.suggestionDe}“'),
+                const SizedBox(height: 4),
+                Text('Zitat: „${h.quote}“ · ${h.url}',
+                    style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ),
+    ];
   }
 }

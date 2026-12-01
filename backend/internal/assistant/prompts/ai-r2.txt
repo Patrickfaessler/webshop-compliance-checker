@@ -1,0 +1,3 @@
+Aufgabe: Das Element ist der Text der Datenschutzerklärung. Prüfe die Pflichtinhalte nach Art. 13 DSGVO: Verantwortlicher, Zwecke, Rechtsgrundlagen, Empfänger bzw. Drittländer, Speicherdauer, Betroffenenrechte (inkl. Beschwerde bei der Aufsichtsbehörde).
+"ok": alles da. "doubtful": einzelne Punkte fehlen. "mismatch": die meisten fehlen oder der Text ist keine Datenschutzerklärung.
+missing: Liste aus: "controller", "purposes", "legal_basis", "recipients", "storage_period", "rights". quote: eine Stelle, auf die du dich stützt.

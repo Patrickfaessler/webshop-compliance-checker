@@ -24,6 +24,7 @@ Status column: draft / reviewed / implemented / verified (see `README.md`).
 | F15 | Scan any public URL; unsupported or protected sites end with an honest German message instead of wrong results (C-6) | Must | Field test T-4 on ≥ 30 real shops: 0 crashes, every `blocked`/`incomplete` scan says why | implemented (C-6, C-BOT; field test T-4 open) |
 | F16 | Information on AI/bot usage preferences: what robots.txt, TDMRep, Content-Usage and the terms say to known AI bots, and the legal default (I1) | Should | Per-bot table with quoted robots.txt line; never in the score (S-5) | implemented (I1, 2026-11-28; legal check open) |
 | F17 | Fix workflow: before/after view and an adjustable suggestion with live check (`12-fix-workflow.md`, FX-1, FX-2) | Must | Edited parameters update code and diff without a server call; A1 shows the new contrast ratio | partly implemented |
+| F18 | AI assistant: optional hints on what fixed rules cannot judge (does the alt text fit the image, is a label understandable, do legal notice, privacy notice and terms contain what they must) (`13-ai-assistant.md`) | Should | Opt-in per scan; every hint quotes the page; score and rule results identical with and without it (AI-3a) | implemented (AI-T7 open) |
 
 Removed from V2: user accounts, scheduled scans, e-mail notifications (ADR-1). Not stored for now: scan results (ADR-6).
 

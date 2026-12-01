@@ -1,0 +1,3 @@
+Aufgabe: Das Element ist der Text der Impressumsseite. Prüfe, ob er den Betreiber (Name bzw. Firma mit Rechtsform), eine Postanschrift und eine schnelle Kontaktmöglichkeit (E-Mail) nennt und, wenn vorhanden, Firmenbuch-/Registernummer und UID-Nummer, und ob diese Angaben zum selben Unternehmen gehören.
+"ok": alles Nötige da. "doubtful": etwas fehlt oder ist unklar. "mismatch": Betreiber oder Anschrift fehlen oder widersprechen sich.
+missing: Liste der fehlenden Angaben aus: "operator", "address", "email", "register", "vat", "consistency". quote: eine Stelle, auf die du dich stützt.

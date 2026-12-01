@@ -16,9 +16,11 @@ import (
 	"time"
 
 	"compliancechecker/internal/api"
+	"compliancechecker/internal/assistant"
 	"compliancechecker/internal/config"
 	"compliancechecker/internal/crawler"
 	"compliancechecker/internal/fetch"
+	"compliancechecker/internal/llm"
 	"compliancechecker/internal/pgstore"
 	"compliancechecker/internal/ratelimit"
 	"compliancechecker/internal/ruleset"
@@ -130,6 +132,23 @@ func main() {
 
 	allRules, ruleMeta := ruleset.All(), ruleset.Meta()
 
+	// AI assistant (specs/13-ai-assistant.md): on only with a key in the environment (AI-4b, D-4)
+	var (
+		assist   llm.Client
+		aiBudget = &assistant.DailyBudget{Limit: 200}
+		cropper  worker.Cropper
+	)
+	if c := llm.NewAnthropic(os.Getenv("ANTHROPIC_API_KEY"), os.Getenv("LLM_MODEL_ASSIST")); c != nil {
+		assist = c // only a non-nil client: a nil *Anthropic in the interface would not count as "off"
+		if n, err := strconv.Atoi(os.Getenv("LLM_DAILY_CALL_BUDGET")); err == nil && n >= 0 {
+			aiBudget.Limit = n
+		}
+		if ca, ok := annotator.(worker.CrawlAnnotator); ok {
+			cropper = ca
+		}
+		log.Printf("AI assistant enabled (model %s, %d calls per day)", c.Model, aiBudget.Limit)
+	}
+
 	runner := &worker.Runner{
 		Store:     store,
 		Source:    source,
@@ -139,6 +158,9 @@ func main() {
 		Timeout:   5 * time.Minute, // C-1
 		// C-1: A5 mode "alle Seiten"
 		TimeoutAllPages: 10 * time.Minute,
+		LLM:             assist,
+		AIBudget:        aiBudget,
+		Cropper:         cropper,
 	}
 	for i := 0; i < 2; i++ {
 		go runner.Loop(ctx, jobs)
@@ -151,6 +173,7 @@ func main() {
 		RuleMeta:       ruleMeta,
 		PDF:            printer,
 		TrustedProxies: trustedProxies(os.Getenv("TRUSTED_PROXIES")),
+		AIAvailable:    assist != nil,
 	}
 	httpSrv := &http.Server{Addr: addr, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 

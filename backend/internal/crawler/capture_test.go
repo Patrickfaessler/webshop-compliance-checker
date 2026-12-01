@@ -147,3 +147,17 @@ func TestExpectFromSnippet(t *testing.T) {
 		t.Errorf("img: expect = %+v", e)
 	}
 }
+
+// Spec: AI-5c — AI crops also require the alt text; a target without Match keeps plain RP-3a.
+func TestTargetExpectMatch(t *testing.T) {
+	e := targetExpect(Target{Snippet: `<img src="a.jpg" alt="Rote Mühle">`, Match: map[string]string{"alt": "Rote Mühle"}})
+	if e.Tag != "img" || e.Attrs["alt"] != "Rote Mühle" {
+		t.Errorf("expect = %+v", e)
+	}
+	if e := targetExpect(Target{Snippet: `<img src="a.jpg" alt="x">`}); len(e.Attrs) != 0 {
+		t.Errorf("without Match: %+v", e)
+	}
+	if e := targetExpect(Target{Snippet: "kein Tag", Match: map[string]string{"alt": "x"}}); e.Tag != "" {
+		t.Errorf("no tag must stay unchecked: %+v", e)
+	}
+}
