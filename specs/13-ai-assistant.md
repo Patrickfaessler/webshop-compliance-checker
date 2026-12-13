@@ -69,10 +69,14 @@ The model answers JSON, one object per item, validated against a schema (D-4: in
   `running`. Then the pictures for AI-A2 are cut (own budget 20 s, `AICropTimeout`), then the model calls run (own
   budget 60 s, `AITimeout`). Running out of time, also in the middle of a call, is not an error: the items of the
   unfinished check and of all later checks count as `not_checked` ("aus Zeitgründen nicht geprüft"). A failed
-  assistant yields `ai.status: "error"` and the normal report.
+  assistant yields `ai.status: "error"` and the normal report. A report downloaded while `ai.status` is `running` is
+  not cached (RP-12), so a later download contains the hints. If the server stops during the assistant, the stored
+  `running` is set to `skipped` ("KI-Hinweise wurden nicht fertig, weil der Server neu gestartet wurde.") when the
+  PostgreSQL store is opened again, so the app stops polling.
 - `AI-4d` A global daily budget (`LLM_DAILY_CALL_BUDGET`, default 200; one unit per model call, retries included) applies; when used up the assistant is skipped with
   "KI-Kontingent für heute aufgebraucht".
-- `AI-4e` C-BOT: content is sent only when I1 says clearly "kein Vorbehalt". If the site reserves TDM in any form, the
+- `AI-4e` C-BOT: content is sent only when I1 says clearly "kein Vorbehalt". A text that is only a possible
+  reservation ("möglicher Vorbehalt, bitte selbst prüfen") or an unreachable robots.txt is not clear: unknown. If the site reserves TDM in any form, the
   assistant says "KI-Auswertung wegen Nutzungsvorbehalt nicht verwendet"; if the reservation cannot be determined
   (I1 not assessable, e.g. robots.txt not fetched) it says "KI-Auswertung nicht verwendet, weil ein Nutzungsvorbehalt
   nicht ausgeschlossen werden konnte" (unknown → do not send).

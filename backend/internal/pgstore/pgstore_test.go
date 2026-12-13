@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"compliancechecker/internal/assistant"
 	"compliancechecker/internal/config"
 	"compliancechecker/internal/scan"
 	"compliancechecker/internal/scan/storetest"
@@ -80,5 +81,31 @@ func TestPurge(t *testing.T) {
 	}
 	if _, ok := st.Get("fresh"); !ok {
 		t.Fatal("fresh scan removed")
+	}
+}
+
+// Spec: AI-4c — an AI step interrupted by a restart does not stay "running" forever.
+func TestEndInterruptedAI(t *testing.T) {
+	st := openTest(t)
+	t0 := time.Now()
+	mk := func(id, status string) scan.Scan {
+		return scan.Scan{ID: id, Host: "a.example", StartURL: "https://a.example/", Areas: []string{"legal"}, Status: scan.Done,
+			CreatedAt: t0, ExpiresAt: t0.Add(scan.Retention), AIAssistant: true,
+			AI: &assistant.Report{Status: status, Hints: []assistant.Hint{}, Checks: []assistant.CheckStatus{}}}
+	}
+	for _, sc := range []scan.Scan{mk("run", assistant.StatusRunning), mk("done", assistant.StatusDone)} {
+		if err := st.Create(sc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, err := st.EndInterruptedAI(context.Background())
+	if err != nil || n != 1 {
+		t.Fatalf("ended %d, err %v", n, err)
+	}
+	if sc, _ := st.Get("run"); sc.AI.Status != assistant.StatusSkipped || sc.AI.NoteDe != assistant.NoteInterrupted {
+		t.Errorf("interrupted AI = %+v", sc.AI)
+	}
+	if sc, _ := st.Get("done"); sc.AI.Status != assistant.StatusDone {
+		t.Errorf("finished AI changed: %+v", sc.AI)
 	}
 }

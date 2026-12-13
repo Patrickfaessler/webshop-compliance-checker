@@ -175,4 +175,17 @@ func TestReservationForAssistant(t *testing.T) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
+	for _, c := range []struct {
+		name string
+		in   rules.Input
+		want string
+	}{
+		{"clear none", rules.Input{Pages: pages("Es gilt deutsches Recht."), Site: site("", 404)}, ReservationNone},
+		{"candidate sentence", rules.Input{Pages: pages("Wir setzen künstliche Intelligenz im Kundenservice ein."), Site: site("", 404)}, ReservationUnknown},
+		{"robots.txt unreachable", rules.Input{Pages: pages(""), Site: site("", 503)}, ReservationUnknown},
+	} {
+		if got := Reservation(run(t, c.in)); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
 }

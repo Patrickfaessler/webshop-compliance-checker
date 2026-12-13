@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"compliancechecker/internal/assistant"
 	"compliancechecker/internal/report"
 	"compliancechecker/internal/scan"
 )
@@ -90,8 +91,17 @@ func (e *rendered) htmlLocked(rep report.Report) ([]byte, error) {
 	return e.html, nil
 }
 
+// aiRunning reports whether the AI hints of a finished scan are still being made (AI-4c).
+// Such a report is not final yet, so it is never cached (RP-12).
+func aiRunning(sc scan.Scan) bool {
+	return sc.AI != nil && sc.AI.Status == assistant.StatusRunning
+}
+
 // cachedHTML returns the HTML report of a finished scan, rendered once (RP-12).
 func (s *Server) cachedHTML(ctx context.Context, sc scan.Scan, rep report.Report) ([]byte, error) {
+	if aiRunning(sc) {
+		return rep.HTML()
+	}
 	e := s.renders.entry(sc, s.now())
 	if !e.acquire(ctx) {
 		return nil, ctx.Err()
@@ -102,6 +112,14 @@ func (s *Server) cachedHTML(ctx context.Context, sc scan.Scan, rep report.Report
 
 // printedPDF returns the PDF printed from the HTML report (RP-10), or nil if it cannot be printed now (RP-11, RP-12).
 func (s *Server) printedPDF(ctx context.Context, sc scan.Scan, rep report.Report) []byte {
+	if aiRunning(sc) {
+		doc, err := rep.HTML()
+		if err != nil {
+			log.Printf("report: building HTML for the PDF failed, serving text PDF: %v", err)
+			return nil
+		}
+		return s.print(ctx, doc)
+	}
 	e := s.renders.entry(sc, s.now())
 	if !e.acquire(ctx) {
 		return nil
@@ -115,7 +133,15 @@ func (s *Server) printedPDF(ctx context.Context, sc scan.Scan, rep report.Report
 		log.Printf("report: building HTML for the PDF failed, serving text PDF: %v", err)
 		return nil
 	}
+	if b := s.print(ctx, doc); b != nil {
+		e.pdf = b
+		return b
+	}
+	return nil
+}
 
+// print prints one HTML document, at most maxPrints at a time (RP-12); nil if it cannot be printed now.
+func (s *Server) print(ctx context.Context, doc []byte) []byte {
 	wait := s.printWait
 	if wait <= 0 {
 		wait = defaultPrintWait
@@ -142,7 +168,6 @@ func (s *Server) printedPDF(ctx context.Context, sc scan.Scan, rep report.Report
 		log.Printf("report: printer returned no PDF (%d bytes), serving text PDF", len(b))
 		return nil
 	}
-	e.pdf = b
 	return b
 }
 

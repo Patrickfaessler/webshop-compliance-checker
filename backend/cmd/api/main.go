@@ -62,10 +62,16 @@ func main() {
 		}
 		openCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		pg, err := pgstore.Open(openCtx, dbURL)
-		cancel()
 		if err != nil {
+			cancel()
 			log.Fatalf("database: %v", err)
 		}
+		if n, err := pg.EndInterruptedAI(openCtx); err != nil { // AI-4c: no AI step survives a restart
+			log.Printf("database: ending interrupted AI steps failed: %v", err)
+		} else if n > 0 {
+			log.Printf("database: %d AI steps were interrupted by the restart, marked as skipped", n)
+		}
+		cancel()
 		defer pg.Close()
 		store = pg
 		log.Printf("store: PostgreSQL (migrations applied), scans kept for %v", scan.Retention)

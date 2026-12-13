@@ -107,6 +107,7 @@ const (
 	// NoteReservationUnknown: I1 could not decide (AI-4e).
 	NoteReservationUnknown = "KI-Auswertung nicht verwendet, weil ein Nutzungsvorbehalt nicht ausgeschlossen werden konnte."
 	NoteRunning            = "KI-Hinweise werden erstellt …"
+	NoteInterrupted        = "KI-Hinweise wurden nicht fertig, weil der Server neu gestartet wurde."
 	NoteBudget             = "KI-Kontingent für heute aufgebraucht."
 	DisclaimerDe           = "KI-Hinweis – kann falsch sein, bitte selbst prüfen."
 )

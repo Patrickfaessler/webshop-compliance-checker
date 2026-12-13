@@ -187,6 +187,18 @@ func (s *Store) Purge(ctx context.Context) (int64, error) {
 	return tag.RowsAffected(), nil
 }
 
+// EndInterruptedAI marks AI steps that were still running when the server stopped as skipped (AI-4c),
+// so the app stops polling. Call it once at startup, before any worker runs.
+func (s *Store) EndInterruptedAI(ctx context.Context) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `UPDATE scans
+		SET ai = jsonb_set(jsonb_set(ai, '{Status}', to_jsonb($1::text)), '{NoteDe}', to_jsonb($2::text))
+		WHERE ai->>'Status' = $3`, assistant.StatusSkipped, assistant.NoteInterrupted, assistant.StatusRunning)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
 // ---- helpers ----
 
 type querier interface {
