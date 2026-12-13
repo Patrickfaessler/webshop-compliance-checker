@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"compliancechecker/internal/assistant"
 	"compliancechecker/internal/rules"
 )
 
@@ -96,6 +97,9 @@ type Scan struct {
 	KeyboardAllPages   bool
 	KeyboardMaxPresses int
 	KeyboardPages      []string
+	// AI assistant (specs/13-ai-assistant.md): requested for this scan (AI-4a) and its hints (AI-3b); memory only.
+	AIAssistant bool
+	AI          *assistant.Report
 	// What the crawl found out about the site (C-6). Memory only, not in the PostgreSQL store.
 	ShopSystem  string   // "" = unknown (C-6f)
 	IsShop      bool     // shop signals found (C-6d)

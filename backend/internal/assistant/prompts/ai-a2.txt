@@ -1,0 +1,3 @@
+Aufgabe: Zu jedem Element bekommst du ein Bild (gleiche id) und seinen Alternativtext ("text"). Beschreibt der Alternativtext, was auf dem Bild zu sehen ist und wofür es da ist? Ist das Bild ein Link ("href"), soll der Text auch sagen, wohin er führt.
+"mismatch": der Text sagt nichts über das Bild oder etwas Falsches (z. B. "Bild", "Foto", ein Produktname auf einem ganz anderen Bild). "doubtful": zu allgemein oder unvollständig.
+suggestion_de: ein besserer Alternativtext, kurz (unter 120 Zeichen), nur bei "doubtful" oder "mismatch".

@@ -1,0 +1,3 @@
+Aufgabe: Jedes Element ist ein Formularfeld mit seiner Beschriftung ("text"), Feldtyp, name, Platzhalter und Überschrift des Formulars. Weiß eine Person allein aus der Beschriftung, was sie eingeben soll?
+"mismatch": die Beschriftung ist nichtssagend ("Feld 2", "Eingabe") oder passt nicht zum Feldtyp. "doubtful": nur mit Platzhalter oder Überschrift verständlich.
+suggestion_de: eine bessere Beschriftung, kurz, nur bei "doubtful" oder "mismatch".

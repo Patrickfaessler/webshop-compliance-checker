@@ -25,7 +25,8 @@ Every rule that needs to understand text runs these stages in order and stops at
 | Decide whether a terms sentence that mentions TDM/AI is a reservation (I1-5) | yes, with quote | free-form text |
 | Live check of an edited fix parameter (FX-2c) | **no** | deterministic |
 | Refine an AI suggestion on the user's instruction (FX-4a) | yes, capped | no template exists |
-| Contrast, alt text, labels, headings, lang, keyboard order (A1–A7) | **no** | deterministic |
+| Contrast, alt text, labels, headings, lang, keyboard order (A1–A7) | **no** (decision) | deterministic |
+| Hints on the meaning of A2/A3/A7 items and of R1/R2/R5 pages, next to the result (AI assistant) | **hint only** | `13-ai-assistant.md` (AI-3): never changes a state, finding or score |
 | Computing score or severity | **no** | deterministic (S-4) |
 | Writing a fix for a finding with a **template** | **no** | use template |
 | Writing a fix for a finding without a template | yes, on demand | no template exists |

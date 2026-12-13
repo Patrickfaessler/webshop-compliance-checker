@@ -24,6 +24,7 @@ If code and spec disagree, one of them is a bug. Decide which, and fix it in the
 | `D` | detection and AI fallback | `06-detection-and-ai.md` |
 | `RP` | visual report | `11-report.md` |
 | `FX` | fix workflow (before/after, adjustable suggestion) | `12-fix-workflow.md` |
+| `AI` | AI assistant (hints, never results) | `13-ai-assistant.md` |
 | `T` | testing (corpus, test shops, field test) | `09-testing.md` |
 | `ADR-n` | decision record | `decisions/` |
 

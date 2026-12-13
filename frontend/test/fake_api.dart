@@ -6,8 +6,13 @@ class FakeApi implements ApiClient {
       {this.createError,
       List<ScanStatus>? statuses,
       this.findings,
-      this.getError})
+      this.getError,
+      this.ai = false})
       : _statuses = statuses ?? [];
+
+  /// Whether the server offers the AI assistant (AI-4b).
+  final bool ai;
+  bool? createdAiAssistant;
 
   final ApiException? createError;
   final ApiException? getError;
@@ -23,14 +28,20 @@ class FakeApi implements ApiClient {
 
   @override
   Future<ScanStatus> createScan(String url, List<String> areas,
-      {bool keyboardAllPages = false, int keyboardMaxPresses = 200}) async {
+      {bool keyboardAllPages = false,
+      int keyboardMaxPresses = 200,
+      bool aiAssistant = false}) async {
     if (createError != null) throw createError!;
+    createdAiAssistant = aiAssistant;
     createdUrl = url;
     createdAreas = areas;
     createdKeyboardAllPages = keyboardAllPages;
     createdKeyboardMaxPresses = keyboardMaxPresses;
     return statusOf('new123', 'queued');
   }
+
+  @override
+  Future<bool> aiAvailable() async => ai;
 
   @override
   Future<ScanStatus> getScan(String id) async {
@@ -77,6 +88,7 @@ ScanStatus statusOf(
   int keyboardPagesProbed = 0,
   String? shopSystem,
   List<String> notesDe = const [],
+  AiReport? ai,
 }) =>
     ScanStatus(
       id: id,
@@ -92,4 +104,6 @@ ScanStatus statusOf(
       keyboardAllPages: keyboardAllPages,
       keyboardMaxPresses: keyboardMaxPresses,
       keyboardPagesProbed: keyboardPagesProbed,
+      ai: ai,
+      aiAssistant: ai != null,
     );

@@ -50,6 +50,9 @@ type Box struct {
 type Target struct {
 	Selector string
 	Snippet  string
+	// Match are extra attributes the element must have with exactly these values, on top of RP-3a
+	// (AI-5c: the alt text, so a re-rendered page with another image at the selector gets no crop).
+	Match map[string]string
 	// Preview, if set, is applied after the first screenshot to take an "after" screenshot (FX-1c).
 	Preview *rules.FixPreview
 }
@@ -75,6 +78,18 @@ func expectFromSnippet(snippet string) expect {
 		if k := strings.ToLower(a.Key); matchAttrs[k] {
 			e.Attrs[k] = a.Val
 		}
+	}
+	return e
+}
+
+// targetExpect is the snippet's RP-3a expectation plus the target's extra Match attributes (AI-5c).
+func targetExpect(t Target) expect {
+	e := expectFromSnippet(t.Snippet)
+	if e.Tag == "" || len(t.Match) == 0 {
+		return e
+	}
+	for k, v := range t.Match {
+		e.Attrs[strings.ToLower(k)] = v
 	}
 	return e
 }
@@ -311,7 +326,7 @@ func measureScript(targets []Target) string {
 	}
 	ts := make([]jsTarget, len(targets))
 	for i, t := range targets {
-		ts[i] = jsTarget{Sel: t.Selector, Expect: expectFromSnippet(t.Snippet)}
+		ts[i] = jsTarget{Sel: t.Selector, Expect: targetExpect(t)}
 	}
 	js, _ := json.Marshal(ts)
 	return `(() => {

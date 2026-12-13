@@ -3,9 +3,11 @@
 package storetest
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
+	"compliancechecker/internal/assistant"
 	"compliancechecker/internal/rules"
 	"compliancechecker/internal/scan"
 )
@@ -92,6 +94,34 @@ func Run(t *testing.T, newStore Factory) {
 		}
 		if st.Update("nope", func(*scan.Scan) {}) {
 			t.Fatal("update of unknown id succeeded")
+		}
+	})
+
+	// Spec: AI-3b, AI-4a — the AI switch and the hints are stored with the scan; the switch also counts for C-RL.
+	t.Run("ai assistant", func(t *testing.T) {
+		st, setNow := newStore(t)
+		setNow(t0)
+		sc := sample("s1", "shop.example", t0)
+		sc.AIAssistant = true
+		if err := st.Create(sc); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := st.Get("s1"); !got.AIAssistant || got.AI != nil {
+			t.Fatalf("after create: switch %v, AI %+v", got.AIAssistant, got.AI)
+		}
+		rep := &assistant.Report{Status: assistant.StatusDone, NoteDe: "Hinweis",
+			Hints: []assistant.Hint{{Check: assistant.CheckA2, ItemID: "a2-1", PageURL: "https://shop.example/", Text: "Bild",
+				Verdict: assistant.VerdictMismatch, Quote: "Bild", ReasonDe: "Sagt nichts.", Missing: []string{"x"}, Model: "m", PromptVersion: "ai-a2/v1"}},
+			Checks: []assistant.CheckStatus{{Check: assistant.CheckA2, Checked: 1, Beyond: 2, NotChecked: 3, Unquoted: 4, SkippedDe: "s", Error: true}}}
+		if !st.Update("s1", func(s *scan.Scan) { s.AI = rep }) {
+			t.Fatal("update failed")
+		}
+		got, _ := st.Get("s1")
+		if !got.AIAssistant || !reflect.DeepEqual(got.AI, rep) {
+			t.Fatalf("AI = %+v, want %+v", got.AI, rep)
+		}
+		if latest, ok := st.LatestForTarget("https://shop.example/", t0.Add(-time.Minute)); !ok || !latest.AIAssistant {
+			t.Fatalf("latest for target lost the switch: %+v", latest)
 		}
 	})
 

@@ -5,6 +5,7 @@ import (
 	"log"
 	"time"
 
+	"compliancechecker/internal/assistant"
 	"compliancechecker/internal/crawler"
 	"compliancechecker/internal/scan"
 )
@@ -142,4 +143,42 @@ func applyAfter(findings []scan.Finding, idx []int, targets []crawler.Target, pl
 			findings[fi].AfterBox = &scan.Box{X: b.X, Y: b.Y, Width: b.Width, Height: b.Height}
 		}
 	}
+}
+
+// Crops implements Cropper: one capture per page in one browser session, then each element cut out of the
+// screenshot and scaled down (AI-5c). Pages or elements that fail are left out.
+func (a CrawlAnnotator) Crops(ctx context.Context, pages []string, targets map[string][]crawler.Target) map[string][]byte {
+	out := map[string][]byte{}
+	if len(pages) == 0 {
+		return out
+	}
+	sess, err := a.Crawler.Open(ctx)
+	if err != nil {
+		log.Printf("crops: browser: %v", err)
+		return out
+	}
+	defer sess.Close()
+	timeout := a.PageTimeout
+	if timeout <= 0 {
+		timeout = 20 * time.Second
+	}
+	for _, u := range pages {
+		if ctx.Err() != nil {
+			break
+		}
+		tg := targets[u]
+		sels := make([]string, len(tg))
+		for i, t := range tg {
+			sels[i] = t.Selector
+		}
+		c, err := sess.Capture(ctx, u, tg, timeout) // RP-3a: a mismatch is not placed as PosElement
+		if err != nil {
+			log.Printf("crops: %v", err)
+			continue
+		}
+		for sel, img := range cropAll(c, sels, assistant.MaxImageSide) {
+			out[CropKey(u, sel)] = img
+		}
+	}
+	return out
 }

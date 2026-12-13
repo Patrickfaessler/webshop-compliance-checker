@@ -157,3 +157,35 @@ func TestUnreachableAndNoFiles(t *testing.T) {
 		t.Errorf("without site files: %s", res.State)
 	}
 }
+
+// Spec: AI-4e (specs/13-ai-assistant.md) — only a clear "kein Vorbehalt" allows sending content to the AI.
+func TestReservationForAssistant(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		res  rules.Result
+		want string
+	}{
+		{"none", rules.Result{State: rules.Info, NoteDe: summaryDe(SumNone, 0, 0)}, ReservationNone},
+		{"machine", rules.Result{State: rules.Info, NoteDe: summaryDe(SumMachine, 4, 4)}, ReservationReserved},
+		{"text only", rules.Result{State: rules.Info, NoteDe: summaryDe(SumTextOnly, 0, 4)}, ReservationReserved},
+		{"not assessable", rules.Result{State: rules.NotAssessable}, ReservationUnknown},
+		{"error", rules.Result{}, ReservationUnknown},
+	} {
+		if got := Reservation(c.res); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		name string
+		in   rules.Input
+		want string
+	}{
+		{"clear none", rules.Input{Pages: pages("Es gilt deutsches Recht."), Site: site("", 404)}, ReservationNone},
+		{"candidate sentence", rules.Input{Pages: pages("Wir setzen künstliche Intelligenz im Kundenservice ein."), Site: site("", 404)}, ReservationUnknown},
+		{"robots.txt unreachable", rules.Input{Pages: pages(""), Site: site("", 503)}, ReservationUnknown},
+	} {
+		if got := Reservation(run(t, c.in)); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}

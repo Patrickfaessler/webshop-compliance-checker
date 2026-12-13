@@ -28,7 +28,17 @@ class _StartPageState extends State<StartPage> {
   bool _accessibility = true;
   bool _legal = true;
   bool _busy = false;
+  bool _aiOffered = false; // AI-4b: only with a key on the server
+  bool _ai = false; // AI-4a: off by default
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.api.aiAvailable().then((v) {
+      if (mounted) setState(() => _aiOffered = v);
+    });
+  }
 
   @override
   void dispose() {
@@ -61,7 +71,8 @@ class _StartPageState extends State<StartPage> {
     try {
       final scan = await widget.api.createScan(url, areas,
           keyboardAllPages: _accessibility && _keyboardAllPages,
-          keyboardMaxPresses: presses);
+          keyboardMaxPresses: presses,
+          aiAssistant: _aiOffered && _ai);
       if (!mounted) return;
       context.go('/r/${scan.id}');
     } on ApiException catch (e) {
@@ -155,6 +166,18 @@ class _StartPageState extends State<StartPage> {
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: EdgeInsets.zero,
               ),
+              if (_aiOffered)
+                CheckboxListTile(
+                  value: _ai,
+                  onChanged:
+                      _busy ? null : (v) => setState(() => _ai = v ?? false),
+                  title: const Text(
+                      'KI-Assistent (zusätzliche Hinweise, dauert länger)'),
+                  subtitle: const Text(
+                      'Prüft z. B., ob Bildtexte zum Bild passen. Ändert keine Ergebnisse.'),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),

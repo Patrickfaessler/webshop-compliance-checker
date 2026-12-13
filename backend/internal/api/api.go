@@ -43,6 +43,8 @@ type Server struct {
 	TrustedProxies []netip.Prefix
 	// PDF prints the HTML report to PDF (ADR-7, RP-10). nil or an error = text PDF (RP-11).
 	PDF PDFPrinter
+	// AIAvailable: the server has an API key, so the AI assistant switch is offered (AI-4b).
+	AIAvailable bool
 
 	renders   renderCache   // RP-12: HTML/PDF rendered once per scan
 	prints    chan struct{} // RP-12: running PDF prints, at most maxPrints
@@ -69,6 +71,7 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok"))
 	})
+	mux.HandleFunc("GET /api/config", s.getConfig) // AI-4b: which options the start form offers
 	mux.HandleFunc("POST /api/scans", s.createScan)
 	mux.HandleFunc("GET /api/scans/{id}", s.getScan)
 	mux.HandleFunc("GET /api/scans/{id}/findings", s.getFindings)
@@ -105,6 +108,8 @@ type scanRequest struct {
 	// A5 (specs/rules/A5-keyboard.md): probe every page, Tab limit per page (nil = 200)
 	KeyboardAllPages   bool `json:"keyboardAllPages"`
 	KeyboardMaxPresses *int `json:"keyboardMaxPresses"`
+	// AI assistant switch (AI-4a); ignored when the server has no key (AI-4b)
+	AIAssistant bool `json:"aiAssistant"`
 }
 
 type scanStatus struct {
@@ -125,6 +130,9 @@ type scanStatus struct {
 	IsShop      bool     `json:"isShop"`
 	ScannedHost string   `json:"scannedHost,omitempty"`
 	NotesDe     []string `json:"notesDe,omitempty"`
+	// AI assistant (AI-3b): requested for this scan, and its hints once the scan is finished
+	AIAssistant bool             `json:"aiAssistant"`
+	AI          *report.AIReport `json:"ai,omitempty"`
 }
 
 type ruleResultJSON struct {
@@ -204,10 +212,15 @@ func toStatus(sc scan.Scan) scanStatus {
 		Score: sc.Score, ErrorDe: sc.ErrorDe, ExpiresAt: sc.ExpiresAt, DisclaimerDe: scan.DisclaimerDe,
 		KeyboardAllPages: sc.KeyboardAllPages, KeyboardMaxPresses: sc.KeyboardMaxPresses, KeyboardPagesProbed: len(sc.KeyboardPages),
 		ShopSystem: sc.ShopSystem, IsShop: sc.IsShop, ScannedHost: sc.ScannedHost, NotesDe: sc.NotesDe,
+		AIAssistant: sc.AIAssistant, AI: report.ToAI(sc.AI),
 	}
 }
 
 // ---- handlers ----
+
+func (s *Server) getConfig(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]bool{"aiAssistant": s.AIAvailable})
+}
 
 func (s *Server) createScan(w http.ResponseWriter, r *http.Request) {
 	var req scanRequest
@@ -238,6 +251,7 @@ func (s *Server) createScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	host := strings.ToLower(u.Hostname())
+	ai := req.AIAssistant && s.AIAvailable // AI-4b
 
 	// Same start address recently scanned: return that result instead of scanning again (C-RL).
 	// Per address, not per host: several shops can share one host.
@@ -245,7 +259,7 @@ func (s *Server) createScan(w http.ResponseWriter, r *http.Request) {
 	if s.TargetCooldown > 0 {
 		prev, found := s.Store.LatestForTarget(target, s.now().Add(-s.TargetCooldown))
 		// another A5 mode or Tab limit is another scan, not the cooldown result
-		if found && prev.KeyboardAllPages == req.KeyboardAllPages && prev.KeyboardMaxPresses == presses {
+		if found && prev.KeyboardAllPages == req.KeyboardAllPages && prev.KeyboardMaxPresses == presses && prev.AIAssistant == ai {
 			writeJSON(w, http.StatusOK, toStatus(prev))
 			return
 		}
@@ -272,7 +286,7 @@ func (s *Server) createScan(w http.ResponseWriter, r *http.Request) {
 	sc := scan.Scan{
 		ID: id, Host: host, TargetKey: target, StartURL: u.String(), Areas: areas, Status: scan.Queued,
 		PreviousScanID: req.PreviousScanID, CreatedAt: now, ExpiresAt: now.Add(scan.Retention),
-		KeyboardAllPages: req.KeyboardAllPages, KeyboardMaxPresses: presses,
+		KeyboardAllPages: req.KeyboardAllPages, KeyboardMaxPresses: presses, AIAssistant: ai,
 	}
 	if err := s.Store.Create(sc); err != nil {
 		s.Limiter.Release(key)

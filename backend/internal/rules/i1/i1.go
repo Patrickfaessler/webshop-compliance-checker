@@ -142,7 +142,7 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 	case sentence != "":
 		row("Vorbehalt in AGB/Impressum", "gefunden – rechtlich unsicher, wenn er nur im Text steht", sentence)
 	case candidate != "":
-		row("Vorbehalt in AGB/Impressum", "möglicher Vorbehalt, bitte selbst prüfen", candidate)
+		row("Vorbehalt in AGB/Impressum", textCandidate, candidate)
 	default:
 		row("Vorbehalt in AGB/Impressum", "keiner gefunden", "")
 	}
@@ -184,6 +184,37 @@ func (Rule) Check(_ context.Context, in rules.Input) (rules.Result, error) {
 	return rules.Result{State: rules.Info, DecidedBy: by, NoteDe: summaryDe(sum, blocked, training), Info: rep}, nil
 }
 
+// Row values that leave the reservation open (AI-4e: not a clear "kein Vorbehalt").
+const (
+	robotsUnreachable = "nicht erreichbar – Bots behandeln das unterschiedlich"
+	textCandidate     = "möglicher Vorbehalt, bitte selbst prüfen"
+)
+
+// Reservation values for the AI assistant (specs/13-ai-assistant.md AI-4e).
+const (
+	ReservationNone     = "none"     // I1 says clearly "kein Vorbehalt": content may be sent
+	ReservationReserved = "reserved" // a reservation in any form
+	ReservationUnknown  = "unknown"  // I1 could not decide (e.g. robots.txt not fetched): treat as reserved
+)
+
+// Reservation reads an I1 result for the AI assistant. Only a clear "kein Vorbehalt" allows sending (AI-4e).
+func Reservation(res rules.Result) string {
+	switch {
+	case res.State != rules.Info:
+		return ReservationUnknown
+	case res.NoteDe != summaryDe(SumNone, 0, 0):
+		return ReservationReserved
+	}
+	if res.Info != nil {
+		for _, r := range res.Info.Rows {
+			if r.ValueDe == textCandidate || r.ValueDe == robotsUnreachable {
+				return ReservationUnknown // a possible text reservation or an unread robots.txt is no clear "kein Vorbehalt"
+			}
+		}
+	}
+	return ReservationNone
+}
+
 func summaryDe(sum string, blocked, training int) string {
 	switch sum {
 	case SumMachine:
@@ -205,7 +236,7 @@ func robotsState(f rules.SiteFiles) (string, *robotstxt.File) {
 	case f.RobotsStatus >= 400 && f.RobotsStatus < 500:
 		return "nicht vorhanden – alles erlaubt", nil
 	default:
-		return "nicht erreichbar – Bots behandeln das unterschiedlich", nil
+		return robotsUnreachable, nil
 	}
 }
 

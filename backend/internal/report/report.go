@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"compliancechecker/internal/assistant"
 	"compliancechecker/internal/rules"
 	"compliancechecker/internal/scan"
 )
@@ -32,6 +33,68 @@ type Report struct {
 	RuleResults  []RuleResult `json:"ruleResults"`
 	Findings     []Finding    `json:"findings"`
 	Pages        []Page       `json:"pages,omitempty"` // captured pages (specs/11-report.md RP-1)
+	// AI is the AI assistant's output (specs/13-ai-assistant.md AI-3b); nil = not requested or not available.
+	AI *AIReport `json:"aiAssistant,omitempty"`
+}
+
+// AIReport are the AI assistant's hints, separate from rule results and findings (AI-3b).
+type AIReport struct {
+	Status       string    `json:"status"` // done, skipped, error
+	NoteDe       string    `json:"noteDe,omitempty"`
+	DisclaimerDe string    `json:"disclaimerDe"`
+	Hints        []AIHint  `json:"hints"`
+	Checks       []AICheck `json:"checks"`
+}
+
+// AIHint is one hint with its quote, model and prompt version (AI-2, AI-2d).
+type AIHint struct {
+	Check         string   `json:"check"`
+	CheckNameDe   string   `json:"checkNameDe"`
+	URL           string   `json:"url"`
+	Selector      string   `json:"selector,omitempty"`
+	Text          string   `json:"text,omitempty"`
+	Verdict       string   `json:"verdict"`
+	VerdictDe     string   `json:"verdictDe"`
+	Quote         string   `json:"quote"`
+	ReasonDe      string   `json:"reasonDe"`
+	SuggestionDe  string   `json:"suggestionDe,omitempty"`
+	MissingDe     []string `json:"missingDe,omitempty"`
+	Model         string   `json:"model"`
+	PromptVersion string   `json:"promptVersion"`
+}
+
+// AICheck says what happened to one check (AI-1c, AI-2b, AI-4c).
+type AICheck struct {
+	Check       string `json:"check"`
+	CheckNameDe string `json:"checkNameDe"`
+	Checked     int    `json:"checked"` // items with a usable answer (AI-2e)
+	Beyond      int    `json:"beyond"`
+	NotChecked  int    `json:"notChecked"`
+	Unquoted    int    `json:"unquoted"`
+	SkippedDe   string `json:"skippedDe,omitempty"`
+	Error       bool   `json:"error"`
+}
+
+// ToAI converts the assistant report for JSON (report and API); nil stays nil.
+func ToAI(a *assistant.Report) *AIReport {
+	if a == nil {
+		return nil
+	}
+	out := &AIReport{Status: a.Status, NoteDe: a.NoteDe, DisclaimerDe: assistant.DisclaimerDe, Hints: []AIHint{}, Checks: []AICheck{}}
+	for _, h := range a.Hints {
+		out.Hints = append(out.Hints, AIHint{
+			Check: h.Check, CheckNameDe: assistant.CheckNameDe[h.Check], URL: h.PageURL, Selector: h.Selector, Text: h.Text,
+			Verdict: h.Verdict, VerdictDe: assistant.VerdictDe[h.Verdict], Quote: h.Quote, ReasonDe: h.ReasonDe,
+			SuggestionDe: h.SuggestionDe, MissingDe: assistant.MissingDe(h.Missing), Model: h.Model, PromptVersion: h.PromptVersion,
+		})
+	}
+	for _, c := range a.Checks {
+		out.Checks = append(out.Checks, AICheck{
+			Check: c.Check, CheckNameDe: assistant.CheckNameDe[c.Check], Checked: c.Checked, Beyond: c.Beyond,
+			NotChecked: c.NotChecked, Unquoted: c.Unquoted, SkippedDe: c.SkippedDe, Error: c.Error,
+		})
+	}
+	return out
 }
 
 // Page is a captured page. The screenshot is only used for the HTML/PDF report, not written to JSON (RP-1, RP-2).
@@ -163,6 +226,7 @@ func Build(sc scan.Scan, metas map[string]rules.Meta, now time.Time) (Report, er
 		},
 		RuleResults: []RuleResult{},
 		Findings:    []Finding{},
+		AI:          ToAI(sc.AI),
 	}
 	if !sc.FinishedAt.IsZero() {
 		f := sc.FinishedAt.UTC()

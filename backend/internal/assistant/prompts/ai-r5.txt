@@ -1,0 +1,3 @@
+Aufgabe: Das Element ist der Text der AGB bzw. Widerrufsbelehrung. Prüfe, ob er das Widerrufsrecht, die Frist von 14 Tagen, wie man widerruft (Erklärung, Adresse/E-Mail, Muster-Widerrufsformular) und wer die Rücksendekosten trägt, nennt.
+"ok": alles da. "doubtful": einzelne Punkte fehlen. "mismatch": kein Widerrufsrecht genannt oder eine kürzere Frist.
+missing: Liste aus: "right", "period", "how", "form", "return_costs". quote: eine Stelle, auf die du dich stützt.

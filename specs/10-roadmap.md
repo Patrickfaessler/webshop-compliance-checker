@@ -13,4 +13,5 @@ Dates to be set with the course schedule. A milestone is done when its listed sp
 | M5b | Fix workflow: before/after and adjustable suggestions (2026-11-28) | F17, FX-1, FX-2 (FX-3 Should, FX-4 with AI, FX-5 Later) | Go/Dart fill parity green; before/after on all test-shop findings with a template |
 | M5c | Arbitrary URLs and field test (2026-11-28) | F15, C-6, C-BOT, T-4, then C-7 / RP-14 / N11 from the first run | ≥ 30 real shops scanned and reviewed; every false alarm turned into a corpus case |
 | M5d | AI/bot preferences information (2026-11-28) | F16, I1 | legal background checked (open questions), corpus cases for all I1-6 summaries |
+| M5e | AI assistant (2026-12-01, YY) | F18, AI-* | AI-T1…T6 green with the fake LLM; AI-T7 comparison on ≥ 3 real sites |
 | M6 | Should items, self-scan, field test, final presentation | N7 | field test report written. **2026-11-08:** PDF/JSON download (F10, F13) already done with ADR-6; re-scan comparison (F9) postponed. Idea: parallel probes (C-5, N10), only after measuring |
