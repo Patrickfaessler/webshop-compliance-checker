@@ -100,6 +100,10 @@ The model answers JSON, one object per item, validated against a schema (D-4: in
   `{"items":[{"id","text","context"}]}`; pictures go along as images with the item id. Answer: `{"hints":[…]}` as in AI-2.
 - `AI-6b` A call error or an invalid answer after the retry marks that check `error`; the report is `error` only if
   every check that ran failed. A timeout is not a call error (AI-4c).
+- `AI-6c` Local demo only: `LLM_PROVIDER=claude-cli` sends the calls through the local Claude Code program
+  (`claude -p`, signed in with the user's own account) instead of the API; pictures go to a temporary folder it may
+  only read. The model calls get 3 minutes, because each start of the program takes a few seconds. The server
+  refuses it unless `ALLOW_LOOPBACK_TARGETS=1` (local API) is set; it is never used in deployment.
 - `llm.Client` (D-4) gets one method `Complete(ctx, Request) (Response, error)`; requests carry system prompt,
   user content (text and images) and a JSON schema. Real client: Anthropic Messages API; tests: `llm.Fake` with
   canned answers keyed by prompt version and item.

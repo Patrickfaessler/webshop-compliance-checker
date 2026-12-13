@@ -144,15 +144,30 @@ func main() {
 		aiBudget = &assistant.DailyBudget{Limit: 200}
 		cropper  worker.Cropper
 	)
-	if c := llm.NewAnthropic(os.Getenv("ANTHROPIC_API_KEY"), os.Getenv("LLM_MODEL_ASSIST")); c != nil {
-		assist = c // only a non-nil client: a nil *Anthropic in the interface would not count as "off"
+	var aiTimeout time.Duration // 0 = 60 s (AI-4c)
+	model := ""
+	switch os.Getenv("LLM_PROVIDER") {
+	case "claude-cli": // AI-6c: local demo through Claude Code, never on the server
+		if os.Getenv("ALLOW_LOOPBACK_TARGETS") != "1" {
+			log.Fatal("LLM_PROVIDER=claude-cli is for local demos only (needs ALLOW_LOOPBACK_TARGETS=1 and a local API_ADDR)")
+		}
+		c := llm.NewClaudeCLI(os.Getenv("LLM_MODEL_ASSIST"))
+		assist, model, aiTimeout = c, "claude-code/"+c.Model, 3*time.Minute
+	case "", "anthropic":
+		if c := llm.NewAnthropic(os.Getenv("ANTHROPIC_API_KEY"), os.Getenv("LLM_MODEL_ASSIST")); c != nil {
+			assist, model = c, c.Model // only a non-nil client: a nil *Anthropic in the interface would not count as "off"
+		}
+	default:
+		log.Fatalf("unknown LLM_PROVIDER=%q (use anthropic or claude-cli)", os.Getenv("LLM_PROVIDER"))
+	}
+	if assist != nil {
 		if n, err := strconv.Atoi(os.Getenv("LLM_DAILY_CALL_BUDGET")); err == nil && n >= 0 {
 			aiBudget.Limit = n
 		}
 		if ca, ok := annotator.(worker.CrawlAnnotator); ok {
 			cropper = ca
 		}
-		log.Printf("AI assistant enabled (model %s, %d calls per day)", c.Model, aiBudget.Limit)
+		log.Printf("AI assistant enabled (model %s, %d calls per day)", model, aiBudget.Limit)
 	}
 
 	runner := &worker.Runner{
@@ -167,6 +182,7 @@ func main() {
 		LLM:             assist,
 		AIBudget:        aiBudget,
 		Cropper:         cropper,
+		AITimeout:       aiTimeout,
 	}
 	for i := 0; i < 2; i++ {
 		go runner.Loop(ctx, jobs)
