@@ -24,6 +24,8 @@ If code and spec disagree, one of them is a bug. Decide which, and fix it in the
 | `D` | detection and AI fallback | `06-detection-and-ai.md` |
 | `RP` | visual report | `11-report.md` |
 | `FX` | fix workflow (before/after, adjustable suggestion) | `12-fix-workflow.md` |
+| `E1` | extension 1: apply, verify and undo fixes | `13-fix-apply.md` |
+| `E2` | extension 2: scan comparison and regression detection | `14-scan-compare.md` |
 | `T` | testing (corpus, test shops, field test) | `09-testing.md` |
 | `ADR-n` | decision record | `decisions/` |
 
@@ -51,5 +53,7 @@ Specs, code and comments are in English. The **product UI and all explanations s
 - `10-roadmap.md` milestones
 - `11-report.md` visual report: screenshots with marked findings, HTML + PDF (RP-*)
 - `12-fix-workflow.md` from finding to fix: before/after, adjustable suggestions (FX-*)
+- `13-fix-apply.md` apply a fix to an own test shop, verify by re-scan, undo (E1-*, ADR-8)
+- `14-scan-compare.md` compare a scan with an uploaded reference report, CLI and CI exit codes (E2-*)
 - `open-questions.md` unresolved items and name ideas
 - `decisions/` ADRs

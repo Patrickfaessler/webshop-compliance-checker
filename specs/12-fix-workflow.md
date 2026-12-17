@@ -58,10 +58,10 @@ before copying it.
 - **FX-4a** The user may refine an AI suggestion with a short instruction (max 200 characters, e.g. "kürzer", "förmlicher").
   Counts against the AI budget (D-4) and a per-scan cap of 5 refinements; never for findings that have a template.
 
-## Check after fixing (FX-5, Later)
+## Check after fixing (FX-5, replaced by E1-4)
 
-- "Diese Seite erneut prüfen": a single-page scan of the finding's rule after the owner changed their shop. Counts as a scan
-  for rate limits (C-RL). Depends on F9 (postponed, ADR-6); listed here so FX-2 keeps the rule and page in the request.
+- For our own test shop this is now E1-4 in `13-fix-apply.md` (re-scan + comparison from `14-scan-compare.md`). For any
+  other shop the owner downloads the JSON report, changes the shop and compares a new scan with it (F9, E2-1).
 
 ## Implementation state (2026-11-28)
 
@@ -74,6 +74,7 @@ before copying it.
   crops side by side, "Nachher:" code. App: parameter fields, live check (FX-2c: contrast, alt, label, lang), −/+ markers,
   "Angepassten Vorschlag kopieren", reset; `lib/fix_template.dart` mirrors `fixes.Fill`; parity table `testdata/fill-cases.json`.
   FX-3 texts for WooCommerce, Shopify, Shopware in `fixes/where.go`, set by the worker.
+- Applying a fix to the source, verifying and undoing it: `13-fix-apply.md` (E1, 2026-12-17).
 - Open: FX-1d views for A2 (screen-reader text), A4 (outline), A5, R1/R2/R5 template text; R6 (rule not built yet);
   "als Datei speichern" (FX-2e); FX-4 (needs the AI fallback); FX-5 (Later).
 

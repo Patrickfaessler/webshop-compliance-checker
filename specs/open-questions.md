@@ -22,6 +22,11 @@
 - [ ] **C-7d:** which language and region do we scan by default when the form has no choice: `de-DE`, or the language
   of the start URL's country domain?
 
+- [ ] **ADR-8 (E1):** supervisor OK for static HTML (Werkstatt shop) instead of WooCommerce as the fix target?
+- [ ] **E1 public demo:** may anyone apply fixes to the Werkstatt shop within the rate limit (reset nightly), or only with a demo token?
+- [ ] **E1/E2 owners:** who builds which part? Proposal: Fässler adapter + comparison core + CLI/CI, Kahraman apply/verify UI and comparison view (fits section 10 of the outline).
+- [ ] **E2-1c:** is treating every v1 report as not comparable acceptable, or should v1 findings get a best-effort comparison (with exit code 2)?
+
 ## Name ideas (brainstorm)
 
 Criteria: short, pronounceable in German and English, hints at "check" or "shop", domain probably free.
