@@ -21,3 +21,7 @@ redesign.
 - The host cooldown (C-RL, 10 minutes) still works, because the result stays in memory long enough.
 - Several API instances would not share results; fine for the Praktikum, revisit before any real deployment.
 - PDF is built in the Go backend with `github.com/go-pdf/fpdf` (pure Go, no external tools); umlauts via cp1252.
+
+**Update 2026-12-17.** F9 is raised to Must as a comparison with a JSON report the **user uploads** (`14-scan-compare.md`,
+E2). This keeps the decision: the server still stores no scan history; the upload lives in memory with the same 1-hour
+retention. Fix change logs and undo data (E1) live in our own test shop's git repository, not in the scan store (ADR-8).

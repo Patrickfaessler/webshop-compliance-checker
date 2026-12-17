@@ -94,3 +94,8 @@ Systematic scans of arbitrary real shops show how the rules behave outside our o
 ## CI gates
 
 Every push: `go vet`, `go test ./... -cover` (≥ 70 %), `flutter analyze`, `flutter test`, corpus run. A drop of recall or precision below the targets fails the build.
+
+- **Not set up yet (2026-12-17):** there is no `.github/workflows/` in the repo; M0 is still open. It comes first in M5e.
+- Also on every push (once built): comparison corpus E2-6 (each case twice, deterministic), E1 adapter integration tests
+  (temp git repo, no browser), and the CI example run E2-5e (needs Chromium: browser tests no longer skip in CI).
+- Every E1/E2 requirement has at least one test citing its ID (outline section 14).
